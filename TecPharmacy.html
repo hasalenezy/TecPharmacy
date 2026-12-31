@@ -286,6 +286,14 @@ td { padding:11px 14px; font-size:13px; }
 .search-inp:focus { border-color:var(--accent); }
 .search-inp::placeholder { color:var(--text-muted); }
 
+#fs-alerts { position:fixed; top:10px; left:50%; transform:translateX(-50%); width:min(94vw,460px); z-index:500; display:grid; gap:8px; }
+.fs-alert { display:flex; background:var(--surface); color:var(--text); border:1px solid var(--accent); border-right:5px solid var(--accent); border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.2); }
+.fs-alert button { background:none; border:none; color:inherit; font-family:inherit; cursor:pointer; padding:12px 14px; }
+.fs-alert-text { flex:1; text-align:right; font-weight:700; font-size:14px; }
+.fs-prep { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 0; border-bottom:1px solid var(--border); font-size:13px; }
+.fs-prep-n { flex:1 1 170px; } .fs-prep-n span { font-size:11px; color:var(--text-muted); }
+.fs-prep label { font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+.fs-prep input:disabled { opacity:.4; }
 .fs-table { overflow-x:auto; }
 .fs-table table { width:100%; min-width:0; font-size:12px; }
 .fs-table th,.fs-table td { padding:7px 5px; overflow-wrap:anywhere; }
@@ -553,52 +561,65 @@ td { padding:11px 14px; font-size:13px; }
     </div>
   </div>
 
-  <!-- TAB: NURSING FLOOR STOCK REQUEST -->
+  <!-- TAB: NURSING REQUEST -->
   <div class="tab-content" id="tab-nurse-req">
     <div class="card">
-      <div class="card-title">🩺 طلب Floor Stock من الصيدلية</div>
+      <div class="card-title">💊 طلب أدوية من الصيدلية</div>
+      <button class="btn-secondary fs-notify" onclick="fsAskNotify()" style="display:none;margin-bottom:12px">🔔 فعّل إشعارات الجهاز</button>
+      <div class="filter-bar">
+        <button class="fbtn active" id="fs-t-ward" onclick="setFsType('ward')">🩺 أدوية للقسم</button>
+        <button class="fbtn" id="fs-t-dis" onclick="setFsType('discharge')">🏠 أدوية خروج مريض</button>
+      </div>
       <div id="fs-dept" style="font-size:12px;color:var(--text-muted);margin-bottom:12px"></div>
+      <div class="field" id="fs-file-wrap" style="display:none">
+        <label>رقم ملف المريض (الرقم فقط، بدون الاسم)</label>
+        <input type="text" id="fs-file" maxlength="20" autocomplete="off" inputmode="numeric" placeholder="مثال: 123456" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
+      </div>
+      <div id="fs-items-hint" style="display:none;font-size:12px;color:var(--text-muted);margin-bottom:10px">إضافة الأدوية اختيارية لطلب الخروج. إذا تركتها فاضية، الصيدلي يجهز حسب وصفة الخروج.</div>
       <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;align-items:flex-end">
-        <div class="field" style="flex:2;min-width:180px;margin:0">
-          <label>اسم الدواء</label>
+        <div class="field" style="flex:1 1 100%;margin:0">
+          <label>اسم الدواء (الاسم العلمي)</label>
           <div style="position:relative">
-            <input type="text" id="fs-drug" placeholder="🔍 ابحث عن دواء..." autocomplete="off" oninput="onFsSearch()" onfocus="onFsSearch()" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
+            <input type="text" id="fs-drug" placeholder="🔍 اكتب حرفين أو أكثر، مثال: paracetamol 500" autocomplete="off" oninput="onFsSearch()" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
             <div class="drug-sug" id="fs-sug"></div>
           </div>
         </div>
-        <div class="field" style="width:110px;margin:0">
-          <label>المتبقي بالقسم</label>
-          <input type="number" id="fs-stock" onfocus="document.getElementById('fs-sug').style.display='none'" min="0" placeholder="اختياري" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
-        </div>
-        <div class="field" style="width:110px;margin:0">
+        <div class="field" style="flex:1;min-width:90px;margin:0">
           <label>الكمية المطلوبة</label>
           <input type="number" id="fs-qty" onfocus="document.getElementById('fs-sug').style.display='none'" min="1" placeholder="0" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
+        </div>
+        <div class="field" style="flex:1;min-width:100px;margin:0">
+          <label>نوع الكمية</label>
+          <select id="fs-unit" onfocus="document.getElementById('fs-sug').style.display='none'" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;"><option value="">— اختر —</option><option value="box">بوكس</option><option value="piece" id="fs-piece">حبة</option></select>
         </div>
         <button class="btn-secondary" onclick="addToFs()" style="align-self:flex-end">➕ أضف</button>
       </div>
       <div id="fs-list" style="margin-bottom:12px"></div>
       <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:700;margin-bottom:12px">
         <input type="checkbox" id="fs-urgent"> 🚨 طلب عاجل</label>
-      <div class="field"><label>ملاحظة للصيدلية (بدون بيانات مرضى)</label><textarea id="fs-note" placeholder="أي تفاصيل..."></textarea></div>
+      <div class="field"><label>ملاحظة للصيدلية (بدون اسم المريض أو تشخيصه)</label><textarea id="fs-note" placeholder="أي تفاصيل..."></textarea></div>
       <div style="display:flex;gap:8px">
         <button class="btn-primary" id="fs-send" onclick="submitFs()">📤 إرسال للصيدلية</button>
         <button class="btn-secondary" onclick="clearFs()" style="color:var(--danger)">🗑️ مسح</button>
       </div>
     </div>
     <div class="card">
-      <div class="card-title">📋 طلباتي السابقة</div>
+      <div class="card-title">📋 طلباتي</div>
       <div id="my-fs"><div class="empty"><div class="icon">📋</div><p>لا توجد طلبات</p></div></div>
     </div>
   </div>
 
-  <!-- TAB: FLOOR STOCK INBOX (PHARMACY) -->
+  <!-- TAB: NURSING INBOX (PHARMACY) -->
   <div class="tab-content" id="tab-floor-in">
+    <button class="btn-secondary fs-notify" onclick="fsAskNotify()" style="display:none;margin-bottom:12px">🔔 فعّل إشعارات الجهاز</button>
     <div class="filter-bar">
       <button class="fbtn active" onclick="setFsF('all',this)">الكل</button>
       <button class="fbtn" onclick="setFsF('pending',this)">⏳ جديدة</button>
-      <button class="fbtn" onclick="setFsF('approved',this)">✅ تم التجهيز</button>
-      <button class="fbtn" onclick="setFsF('delivered',this)">📦 مُستلَم</button>
-      <button class="fbtn" onclick="setFsF('rejected',this)">❌ مرفوض</button>
+      <button class="fbtn" onclick="setFsF('preparing',this)">🔄 جاري التجهيز</button>
+      <button class="fbtn" onclick="setFsF('ready',this)">✅ جاهزة</button>
+      <button class="fbtn" onclick="setFsF('delivered',this)">📦 مُستلَمة</button>
+      <button class="fbtn" onclick="setFsF('rejected',this)">❌ مرفوضة</button>
+      <button class="fbtn" onclick="setFsF('discharge',this)">🏠 أدوية خروج</button>
     </div>
     <div id="fs-inbox"><div class="empty"><div class="icon">🩺</div><p>لا توجد طلبات</p></div></div>
   </div>
@@ -830,6 +851,7 @@ td { padding:11px 14px; font-size:13px; }
 </div>
 
 <div class="toast" id="toast"></div>
+<div id="fs-alerts"></div>
 
 <script>
 // ═══ THEME ═══
@@ -1444,8 +1466,12 @@ function onLogin(){
   document.getElementById('role-badge').textContent=roles[CUD.role]||CUD.role;
   buildTabs();
   if(['admin','pharmacy-in'].includes(CUD.role)) watchFsInbox();
+  if(CUD.role==='nurse') loadMyFs();
   loadDrugsFromFirebase().then(()=>{
+    if(!CUD) return;
+    fsCatalog=null;
     renderInv(); updateDispSel();
+    if(CUD.role==='admin') loadDashboard();
   });
 }
 
@@ -1473,7 +1499,7 @@ function buildTabs(){
     {id:'dispense',   label:'🔄 حركة الصرف',      roles:['admin','custodian'], perm:null},
     {id:'pharm-req',  label:'📦 طلب من المستودع',   roles:['pharmacy-in','pharmacy-out']},
     {id:'cust-req',   label:'🔑 طلب من أمين العهدة', roles:['pharmacy-in','pharmacy-out'], perm:'custReq'},
-    {id:'nurse-req',  label:'🩺 طلب Floor Stock',   roles:['nurse']},
+    {id:'nurse-req',  label:'💊 طلب أدوية من الصيدلية', roles:['nurse']},
     {id:'floor-in',   label:'🩺 طلبات التمريض',     roles:['admin','pharmacy-in']},
     {id:'wh-reqs',    label:'📦 الطلبات الواردة', roles:['admin','warehouse']},
     {id:'wh-inv',     label:'💊 أدوية المستودع',  roles:['warehouse']},
@@ -1552,8 +1578,8 @@ function onTabSwitch(id){
   if(id==='dashboard')  loadDashboard();
   if(id==='dose-calc')  {document.getElementById('dc-result').style.display='none';document.getElementById('dc-empty').style.display='block';}
   if(id==='drug-inter') {document.getElementById('di-result').innerHTML='';}
-  if(id==='nurse-req')  {renderFsList();loadMyFs();}
-  if(id==='floor-in')   renderFsInbox();
+  if(id==='nurse-req')  {renderFsList();fsNotifyBtn();}
+  if(id==='floor-in')   {renderFsInbox();fsNotifyBtn();}
   if(id==='wh-reqs')    loadWhReqs();
   if(id==='cust-req')   loadMyCReqs();
   if(id==='wh-inv')     renderWhInv();
@@ -2829,68 +2855,826 @@ window.confirmWhRestore = async function(){
 }
 
 
-// ═══ NURSING FLOOR STOCK ═══
-// tp_floor_requests: pending → approved | rejected ، ثم approved → delivered بتأكيد التمريض
+// ═══ NURSING REQUESTS ═══
+// tp_floor_requests: pending → preparing → ready → delivered ، أو rejected من الصيدلية
 const FS_COL='tp_floor_requests';
-const FS_L={pending:'⏳ بانتظار الصيدلية',approved:'✅ تم التجهيز',rejected:'❌ مرفوض',delivered:'📦 تم الاستلام'};
-const FS_C={pending:'var(--warn)',approved:'var(--success)',rejected:'var(--danger)',delivered:'var(--accent2)'};
-let fsItems=[],fsF='all',fsDocs=[],fsKnown=null,fsUnsubMine=null,fsUnsubIn=null,fsPick=null,fsMatches=[];
+const FS_L={pending:'⏳ بانتظار الصيدلية',preparing:'🔄 جاري التجهيز',ready:'✅ الطلبية جاهزة',approved:'✅ الطلبية جاهزة',rejected:'❌ مرفوض',delivered:'📦 تم الاستلام'};
+const FS_C={pending:'var(--warn)',preparing:'var(--accent2)',ready:'var(--success)',approved:'var(--success)',rejected:'var(--danger)',delivered:'var(--text-muted)'};
+let fsItems=[],fsType='ward',fsF='all',fsDocs=[],fsKnown=null,fsMine=null,fsUnsubMine=null,fsUnsubIn=null,fsPick=null,fsMatches=[];
 
 function fsEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function fsCat(c){return c==='narcotic'?' 🔴':c==='psycho'?' 🟣':'';}
 function fsTime(t){return t?new Date(t.seconds*1000).toLocaleString('ar-SA'):'';}
 function fsSort(docs){return docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||9e9)-(a.createdAt?.seconds||9e9));}
+function fsReady(r){return r.status==='ready'||r.status==='approved';}
+function fsQty(i){return `${i.qty} ${fsEsc(i.unit||'')}`;}
+
+// ── دليل الأدوية بالاسم العلمي: الاسم|بحث عربي|شكل+تراكيز|n مخدر أو y نفسي ──
+const FS_FORMS={T:'أقراص',C:'كبسول',X:'أقراص ممتدة',S:'شراب',I:'حقن',V:'محلول وريدي',K:'كريم',O:'مرهم',G:'جل',P:'تحاميل',D:'قطرة',E:'قطرة أذن',U:'مرهم عين',N:'بخاخ أنف',H:'بخاخ',B:'محلول استنشاق',L:'محلول',W:'مسحوق',A:'لصقات',Q:'غسول',Z:'حقنة شرجية'};
+const FS_EN={'أقراص':'tablet','كبسول':'capsule','شراب':'syrup suspension','حقن':'injection','كريم':'cream','مرهم':'ointment','جل':'gel','تحاميل':'suppository','قطرة':'drops','بخاخ':'inhaler spray','بخاخ أنف':'nasal spray','محلول استنشاق':'nebulizer','لصقات':'patch','محلول وريدي':'infusion iv','مرهم عين':'eye ointment','قطرة أذن':'ear drops','حقنة شرجية':'enema'};
+const FS_LIST=`Paracetamol|باراسيتامول|T500mg,665mg;S160mg/5ml;V1g/100ml;P100mg,125mg,250mg,350mg;D100mg/ml
+Paracetamol+Codeine|باراسيتامول كودايين|T500/8mg,500/30mg|n
+Paracetamol+Caffeine|باراسيتامول كافيين|T500/65mg
+Paracetamol+Orphenadrine|باراسيتامول أورفينادرين|T450/35mg
+Ibuprofen|إيبوبروفين|T200mg;G5%
+Diclofenac|ديكلوفيناك|X75mg,100mg;P12.5mg,25mg,50mg,100mg;G1%;D0.1%
+Ketoprofen|كيتوبروفين|C50mg;I100mg/2ml;G2.5%
+Ketorolac|كيتورولاك|T10mg;D0.5%
+Naproxen|نابروكسين|T250mg
+Aspirin|أسبرين|T75mg,81mg,300mg
+Celecoxib|سيليكوكسيب|C100mg
+Etoricoxib|إيتوريكوكسيب|T60mg,120mg
+Meloxicam|ميلوكسيكام|T7.5mg
+Indomethacin|إندوميثاسين|P100mg
+Mefenamic Acid|حمض الميفيناميك|C250mg
+Lornoxicam|لورنوكسيكام|T8mg;I8mg
+Tramadol|ترامادول|X100mg|n
+Morphine|مورفين|T10mg;X10mg,30mg,60mg;S10mg/5ml;I15mg/ml|n
+Fentanyl|فنتانيل|A12mcg/h,25mcg/h,50mcg/h,75mcg/h,100mcg/h;I100mcg/2ml,500mcg/10ml|n
+Remifentanil|ريميفنتانيل|I1mg,2mg,5mg|n
+Sufentanil|سوفنتانيل|I50mcg/ml|n
+Alfentanil|ألفنتانيل|I1mg/2ml|n
+Hydromorphone|هيدرومورفون|T2mg,4mg;I2mg/ml|n
+Oxycodone|أوكسيكودون|X10mg,20mg,40mg|n
+Methadone|ميثادون|T5mg,10mg|n
+Nalbuphine|نالبوفين|I10mg/ml,20mg/ml|n
+Buprenorphine|بوبرينورفين|A5mcg/h,10mcg/h,20mcg/h|n
+Naltrexone|نالتريكسون|T50mg
+Amoxicillin|أموكسيسيلين|C250mg
+Amoxicillin+Clavulanate|أوجمنتين أموكسيسيلين كلافولانيك|T375mg,1g;S156mg/5ml,312mg/5ml,457mg/5ml,600mg/5ml;I600mg,1.2g
+Ampicillin|أمبيسيلين|I250mg,1g
+Ampicillin+Sulbactam|أمبيسيلين سولباكتام|I3g
+Piperacillin+Tazobactam|تازوسين بيبراسيلين تازوباكتام|I2.25g
+Flucloxacillin|فلوكلوكساسيلين|C250mg,500mg;S125mg/5ml,250mg/5ml;I500mg,1g
+Cloxacillin|كلوكساسيلين|C500mg;I500mg
+Phenoxymethylpenicillin|بنسلين فموي|T250mg;S125mg/5ml,250mg/5ml
+Benzyl Penicillin|بنزيل بنسلين|I5M IU
+Benzathine Penicillin|بنزاثين بنسلين|I1.2M IU
+Cephalexin|سيفاليكسين|C250mg,500mg;S125mg/5ml,250mg/5ml
+Cefadroxil|سيفادروكسيل|C500mg;S250mg/5ml
+Cefazolin|سيفازولين|I500mg
+Cefaclor|سيفاكلور|C250mg,500mg;S125mg/5ml,250mg/5ml
+Cefuroxime|سيفوروكسيم|T125mg,250mg;S125mg/5ml,250mg/5ml;I1.5g
+Cefprozil|سيفبروزيل|T500mg;S250mg/5ml
+Cefoxitin|سيفوكسيتين|I1g,2g
+Cefixime|سيفيكسيم|C200mg
+Cefdinir|سيفدينير|C300mg;S125mg/5ml,250mg/5ml
+Cefpodoxime|سيفبودوكسيم|T100mg,200mg
+Cefotaxime|سيفوتاكسيم|I500mg,2g
+Ceftriaxone|سيفترياكسون|I250mg,2g
+Ceftazidime|سيفتازيديم|I500mg,2g
+Cefepime|سيفيبيم|I500mg,2g
+Ceftaroline|سيفتارولين|I600mg
+Ceftazidime+Avibactam|سيفتازيديم أفيباكتام|I2.5g
+Ceftolozane+Tazobactam|سيفتولوزان تازوباكتام|I1.5g
+Meropenem|ميروبينيم|I500mg
+Gentamicin|جنتاميسين|I20mg/2ml,40mg/ml;O0.1%;K0.1%
+Amikacin|أميكاسين|I100mg/2ml,500mg/2ml
+Tobramycin|توبراميسين|I80mg/2ml;D0.3%;U0.3%;B300mg/5ml
+Streptomycin|ستربتوميسين|I1g
+Azithromycin|أزيثروميسين|C250mg;S100mg/5ml;I500mg
+Clarithromycin|كلاريثروميسين|T250mg;X500mg;S250mg/5ml;I500mg
+Erythromycin|إريثروميسين|T250mg;S200mg/5ml;I500mg;U0.5%
+Clindamycin|كليندامايسين|C150mg;I300mg/2ml;S75mg/5ml;G1%;L1%;K2% vaginal
+Doxycycline|دوكسيسيكلين|T100mg;I100mg
+Vancomycin|فانكومايسين|I1g;C125mg,250mg
+Teicoplanin|تيكوبلانين|I200mg,400mg
+Linezolid|لينزوليد|S100mg/5ml
+Colistin|كوليستين|I1M IU,2M IU
+Polymyxin B|بوليميكسين ب|I500000 IU
+Ciprofloxacin|سيبروفلوكساسين|T250mg,750mg;S250mg/5ml;V400mg/200ml;E0.2%
+Levofloxacin|ليفوفلوكساسين|T250mg,750mg;V500mg/100ml,750mg/150ml
+Ofloxacin|أوفلوكساسين|T200mg;D0.3%;E0.3%
+Norfloxacin|نورفلوكساسين|T400mg
+Moxifloxacin|موكسيفلوكساسين|D0.5%
+Metronidazole|ميترونيدازول|T250mg;S125mg/5ml,200mg/5ml;P500mg vaginal;G0.75%
+Tinidazole|تينيدازول|T500mg
+Secnidazole|سيكنيدازول|T500mg
+Trimethoprim+Sulfamethoxazole|كوتريموكسازول باكتريم سلفا|T480mg;S240mg/5ml;I480mg/5ml
+Nitrofurantoin|نيتروفورانتوين|C50mg
+Chloramphenicol|كلورامفينيكول|I1g;D0.5%;U1%;E5%
+Fusidic Acid|حمض الفيوسيديك فيوسيدين|K2%;O2%;T250mg;U1%
+Fidaxomicin|فيداكسوميسين|T200mg
+Rifaximin|ريفاكسيمين|T200mg,550mg
+Rifampicin|ريفامبيسين|C150mg,300mg;S100mg/5ml;I600mg
+Isoniazid|أيزونيازيد|T100mg;S50mg/5ml
+Rifampicin+Isoniazid|ريفامبيسين أيزونيازيد|T300/150mg
+Rifampicin+Isoniazid+Pyrazinamide+Ethambutol|رباعي الدرن|T150/75/400/275mg
+Bedaquiline|بيداكيلين|T100mg
+Dapsone|دابسون|T50mg,100mg
+Fluconazole|فلوكونازول|C50mg,200mg;S50mg/5ml
+Itraconazole|إيتراكونازول|S10mg/ml
+Posaconazole|بوساكونازول|T100mg;S40mg/ml
+Amphotericin B Liposomal|أمفوتيريسين|I50mg
+Anidulafungin|أنيدولافنجين|I100mg
+Terbinafine|تيربينافين|T250mg;K1%
+Griseofulvin|جريسيوفولفين|T500mg
+Nystatin|نيستاتين|S100000 IU/ml;K100000 IU/g;T500000 IU
+Miconazole|ميكونازول|K2%;G2% oral;P200mg vaginal,400mg vaginal
+Clotrimazole|كلوتريمازول|P100mg vaginal,200mg vaginal,500mg vaginal;L1%
+Ketoconazole|كيتوكونازول|K2%;Q2%
+Acyclovir|أسيكلوفير|T400mg,800mg;S200mg/5ml;I250mg,500mg;K5%;U3%
+Valacyclovir|فالاسيكلوفير|T1g
+Valganciclovir|فالجانسيكلوفير|T450mg
+Oseltamivir|أوسيلتاميفير تاميفلو|C30mg,45mg;S6mg/ml
+Remdesivir|ريمديسيفير|I100mg
+Nirmatrelvir+Ritonavir|باكسلوفيد|T150/100mg
+Entecavir|إنتيكافير|T0.5mg,1mg
+Tenofovir Disoproxil|تينوفوفير|T300mg
+Tenofovir Alafenamide|تينوفوفير ألافيناميد|T25mg
+Lamivudine|لاميفودين|T100mg,150mg
+Lamivudine+Zidovudine|لاميفودين زيدوفودين|T150/300mg
+Zidovudine|زيدوفودين|I200mg/20ml;S50mg/5ml
+Sofosbuvir|سوفوسبوفير|T400mg
+Sofosbuvir+Velpatasvir|سوفوسبوفير فيلباتاسفير|T400/100mg
+Dolutegravir|دولوتيجرافير|T50mg
+Bictegravir+Emtricitabine+Tenofovir Alafenamide|بيكتارفي|T50/200/25mg
+Emtricitabine+Tenofovir Disoproxil|إمتريسيتابين تينوفوفير|T200/300mg
+Ribavirin|ريبافيرين|C200mg
+Albendazole|ألبيندازول|T400mg;S100mg/5ml
+Mebendazole|ميبيندازول|T100mg,500mg;S100mg/5ml
+Praziquantel|برازيكوانتيل|T600mg
+Ivermectin|إيفرمكتين|T3mg
+Permethrin|بيرميثرين|K5%;Q1%
+Artemether+Lumefantrine|أرتيميثير لوميفانترين|T20/120mg
+Artesunate|أرتيسونات|I60mg
+Quinine|كينين|T300mg;I600mg/2ml
+Primaquine|بريماكين|T15mg
+Atovaquone+Proguanil|أتوفاكون بروجوانيل|T250/100mg
+Amlodipine+Valsartan|أملوديبين فالسارتان|T5/80mg,5/160mg,10/160mg
+Amlodipine|أملوديبين|T2.5mg
+Nifedipine|نيفيديبين|X20mg,30mg,60mg
+Nicardipine|نيكارديبين|I25mg/10ml
+Diltiazem|ديلتيازيم|X90mg,120mg,180mg;I25mg/5ml
+Verapamil|فيراباميل|T40mg;X240mg;I5mg/2ml
+Metoprolol|ميتوبرولول|T25mg;X25mg,50mg,100mg;I5mg/5ml
+Atenolol|أتينولول|T25mg,100mg
+Bisoprolol|بيسوبرولول|T1.25mg,2.5mg,10mg
+Carvedilol|كارفيديلول|T3.125mg,6.25mg,12.5mg
+Nebivolol|نيبيفولول|T2.5mg,5mg
+Propranolol|بروبرانولول|T10mg
+Sotalol|سوتالول|T80mg
+Esmolol|إسمولول|I100mg/10ml
+Labetalol|لابيتالول|T100mg;I100mg/20ml
+Captopril|كابتوبريل|T12.5mg,25mg,50mg
+Enalapril|إنالابريل|T10mg,20mg
+Lisinopril|ليزينوبريل|T5mg,20mg
+Ramipril|راميبريل|T2.5mg,10mg
+Perindopril|بيريندوبريل|T4mg,5mg,10mg
+Losartan+Hydrochlorothiazide|لوسارتان هيدروكلوروثيازيد|T50/12.5mg,100/25mg
+Valsartan|فالسارتان|T40mg,160mg,320mg
+Candesartan|كانديسارتان|T4mg,16mg,32mg
+Telmisartan|تيلميسارتان|T80mg
+Irbesartan|إيربيسارتان|T75mg,300mg
+Olmesartan|أولميسارتان|T20mg,40mg
+Sacubitril+Valsartan|ساكوبتريل فالسارتان|T50mg,200mg
+Hydrochlorothiazide|هيدروكلوروثيازيد|T12.5mg,50mg
+Indapamide|إنداباميد|X1.5mg
+Metolazone|ميتولازون|T5mg
+Furosemide|فوروسيمايد لازكس|T20mg;I40mg/4ml,250mg/25ml;S10mg/ml
+Spironolactone|سبيرونولاكتون|T50mg,100mg
+Eplerenone|إبليرينون|T25mg,50mg
+Acetazolamide|أسيتازولاميد|T250mg;I500mg
+Doxazosin|دوكسازوسين|T1mg,2mg,4mg
+Terazosin|تيرازوسين|T2mg,5mg
+Minoxidil|مينوكسيديل|T5mg,10mg;L5%
+Sodium Nitroprusside|نيتروبروسيد الصوديوم|I50mg
+Nitroglycerin|نيتروجليسرين|I50mg/10ml;A5mg/24h,10mg/24h;H0.4mg/dose
+Isosorbide Dinitrate|أيزوسوربيد|T10mg,20mg
+Isosorbide Mononitrate|أيزوسوربيد|X30mg,60mg
+Digoxin|ديجوكسين|T0.0625mg,0.125mg;I0.5mg/2ml;S0.05mg/ml
+Flecainide|فليكاينيد|T50mg,100mg
+Propafenone|بروبافينون|T150mg
+Procainamide|بروكاييناميد|I1g/10ml
+Dronedarone|درونيدارون|T400mg
+Ranolazine|رانولازين|X500mg
+Atorvastatin|أتورفاستاتين|T10mg,20mg
+Rosuvastatin|روزوفاستاتين|T5mg,10mg,40mg
+Simvastatin|سيمفاستاتين|T10mg,20mg
+Ezetimibe|إيزيتيميب|T10mg
+Fenofibrate|فينوفايبرات|T145mg,160mg
+Evolocumab|إيفولوكوماب|I140mg/ml
+Alirocumab|أليروكوماب|I75mg/ml,150mg/ml
+Clopidogrel|كلوبيدوجريل|T300mg
+Prasugrel|براسوجريل|T5mg,10mg
+Ticagrelor|تيكاجريلور|T60mg
+Dipyridamole|ديبيريدامول|T75mg
+Cilostazol|سيلوستازول|T50mg,100mg
+Pentoxifylline|بنتوكسيفيلين|X400mg
+Tirofiban|تيروفيبان|I12.5mg/50ml
+Eptifibatide|إبتيفيباتيد|I75mg/100ml
+Warfarin|وارفارين|T1mg,2mg,3mg
+Rivaroxaban|ريفاروكسابان|T2.5mg,10mg,15mg
+Apixaban|أبيكسابان|T2.5mg
+Dabigatran|دابيجاتران|C75mg,150mg
+Edoxaban|إيدوكسابان|T30mg,60mg
+Enoxaparin|إينوكسابارين كليكسان|I20mg/0.2ml,80mg/0.8ml,100mg/1ml
+Dalteparin|دالتيبارين|I2500 IU,5000 IU
+Tinzaparin|تينزابارين|I4500 IU,10000 IU/ml,20000 IU/ml
+Heparin|هيبارين|I25000 IU/5ml,100 IU/ml flush
+Bivalirudin|بيفاليرودين|I250mg
+Argatroban|أرجاتروبان|I250mg/2.5ml
+Protamine Sulfate|بروتامين|I50mg/5ml
+Idarucizumab|إيداروسيزوماب|I2.5g/50ml
+Tenecteplase|تينيكتيبلاز|I40mg,50mg
+Alteplase|ألتيبلاز|I2mg
+Tranexamic Acid|ترانيكساميك|T500mg
+Desmopressin|ديسموبريسين|T0.1mg,0.2mg;I4mcg/ml;N10mcg/dose
+Factor VIII|عامل ثمانية|I500 IU,1000 IU
+Factor IX|عامل تسعة|I500 IU,1000 IU
+Prothrombin Complex Concentrate|مركز البروثرومبين|I500 IU
+Fibrinogen Concentrate|فيبرينوجين|I1g
+Phytomenadione|فيتامين ك|I2mg/0.2ml;T10mg
+Epoetin Alfa|إيبويتين إريثروبويتين|I2000 IU,4000 IU,10000 IU
+Darbepoetin Alfa|داربيبويتين|I30mcg,40mcg,60mcg
+Filgrastim|فيلجراستيم|I300mcg,480mcg
+Pegfilgrastim|بيج فيلجراستيم|I6mg
+Adrenaline|أدرينالين إبينفرين|I0.1mg/ml,0.15mg autoinjector,0.3mg autoinjector
+Noradrenaline|نورأدرينالين نورإبينفرين|I4mg/4ml
+Phenylephrine|فينيليفرين|I10mg/ml;D2.5%,10%
+Ephedrine|إيفيدرين|I30mg/ml,50mg/ml
+Isoprenaline|أيزوبرينالين|I0.2mg/ml
+Levosimendan|ليفوسيميندان|I12.5mg/5ml
+Atropine|أتروبين|I0.6mg/ml,0.5mg/ml
+Glycopyrronium|جليكوبيرونيوم|I0.2mg/ml
+Metformin|ميتفورمين جلوكوفاج|T850mg;X500mg,750mg,1000mg
+Metformin+Sitagliptin|ميتفورمين سيتاجليبتين|T500/50mg,1000/50mg
+Metformin+Vildagliptin|ميتفورمين فيلداجليبتين|T850/50mg,1000/50mg
+Empagliflozin+Metformin|إمباجليفلوزين ميتفورمين|T5/1000mg,12.5/1000mg
+Gliclazide|جليكلازيد|X30mg,60mg
+Glimepiride|جليميبرايد|T1mg,3mg,4mg
+Glibenclamide|جليبينكلاميد|T2.5mg
+Repaglinide|ريباجلينيد|T0.5mg,1mg,2mg
+Pioglitazone|بيوجليتازون|T15mg
+Sitagliptin|سيتاجليبتين|T25mg,50mg
+Linagliptin|ليناجليبتين|T5mg
+Empagliflozin|إمباجليفلوزين|T25mg
+Dapagliflozin|داباجليفلوزين|T5mg
+Semaglutide|سيماجلوتايد أوزمبك|I0.25mg/dose,0.5mg/dose;T3mg,7mg,14mg
+Dulaglutide|دولاجلوتايد|I0.75mg
+Liraglutide|ليراجلوتايد|I6mg/ml
+Tirzepatide|تيرزيباتيد مونجارو|I2.5mg,5mg,7.5mg,10mg
+Insulin Glargine|أنسولين جلارجين لانتوس|I300 IU/ml
+Insulin Glulisine|أنسولين جلوليزين|I100 IU/ml
+Insulin Aspart 30/70|أنسولين أسبارت مخلوط|I100 IU/ml
+Dextrose|دكستروز جلوكوز|I25%,50% 50ml;G40% oral
+Levothyroxine|ليفوثيروكسين ثيروكسين|T25mcg,50mcg,75mcg
+Liothyronine|ليوثيرونين|T20mcg
+Carbimazole|كاربيمازول|T5mg,20mg
+Methimazole|ميثيمازول|T5mg,10mg
+Propylthiouracil|بروبيل ثيوراسيل|T50mg
+Potassium Iodide+Iodine (Lugol)|لوجول يود|L5%
+Hydrocortisone|هيدروكورتيزون|T10mg,20mg;I500mg;K1%;O1%
+Fludrocortisone|فلودروكورتيزون|T0.1mg
+Dexamethasone|ديكساميثازون|T0.5mg,2mg,4mg;S0.5mg/5ml,2mg/5ml
+Prednisolone|بريدنيزولون|T1mg,20mg;S5mg/5ml,15mg/5ml;D1%
+Prednisone|بريدنيزون|T5mg,20mg
+Methylprednisolone|ميثيل بريدنيزولون|I125mg,500mg,1g;T4mg,16mg
+Methylprednisolone Acetate|ميثيل بريدنيزولون أسيتات|I40mg/ml,80mg/2ml
+Triamcinolone|تريامسينولون|I40mg/ml;K0.1%;O0.1%
+Cabergoline|كابيرجولين|T0.5mg
+Bromocriptine|بروموكريبتين|T2.5mg
+Octreotide|أوكتريوتيد|I50mcg/ml,100mcg/ml,500mcg/ml;I20mg LAR
+Somatropin|هرمون النمو|I5mg,10mg
+Testosterone Enanthate|تستوستيرون|I250mg/ml
+Testosterone Undecanoate|تستوستيرون|I1000mg/4ml
+Estradiol|إستراديول|T1mg,2mg
+Progesterone|بروجسترون|C100mg,200mg;P200mg,400mg;I50mg/ml
+Norethisterone|نوريثيستيرون|T5mg
+Medroxyprogesterone|ميدروكسي بروجسترون|T5mg,10mg;I150mg/ml
+Dydrogesterone|ديدروجسترون دوفاستون|T10mg
+Hydroxyprogesterone Caproate|هيدروكسي بروجسترون|I250mg/ml
+Ethinylestradiol+Levonorgestrel|حبوب منع الحمل|T30/150mcg
+Levonorgestrel|ليفونورجيستريل|T1.5mg
+Clomifene|كلوميفين|T50mg
+Letrozole|ليتروزول|T2.5mg
+Chorionic Gonadotropin|هرمون الحمل|I5000 IU
+Alendronate|أليندرونات|T70mg
+Risedronate|ريزيدرونات|T35mg
+Zoledronic Acid|حمض الزوليدرونيك|I4mg/5ml,5mg/100ml
+Denosumab|دينوسوماب|I60mg/ml,120mg/1.7ml
+Teriparatide|تيريباراتايد|I20mcg/dose
+Calcitonin|كالسيتونين|I100 IU/ml
+Calcitriol|كالسيتريول|C0.25mcg,0.5mcg
+Alfacalcidol|ألفاكالسيدول|C0.25mcg,1mcg;D2mcg/ml oral
+Cinacalcet|سيناكالسيت|T30mg,60mg
+Sevelamer|سيفيلامير|T800mg
+Lanthanum Carbonate|لانثانوم|T500mg
+Omeprazole|أوميبرازول|C10mg,40mg
+Esomeprazole|إيزوميبرازول نيكسيوم|T20mg;W10mg
+Pantoprazole|بانتوبرازول|T20mg
+Lansoprazole|لانزوبرازول|C15mg
+Famotidine|فاموتيدين|T20mg;I20mg/2ml
+Sucralfate|سوكرالفات|T1g
+Aluminium Hydroxide+Magnesium Hydroxide|مضاد حموضة مالوكس|S;T
+Sodium Alginate+Sodium Bicarbonate|جافيسكون ألجينات|S;T
+Simethicone|سيميثيكون|D40mg/ml oral;T80mg
+Hyoscine Butylbromide|هيوسين بوسكوبان|T10mg;S5mg/5ml;P10mg
+Mebeverine|ميبيفيرين|X200mg
+Domperidone|دومبيريدون موتيليوم|S5mg/5ml;P30mg
+Metoclopramide|ميتوكلوبراميد بلازيل|S5mg/5ml
+Ondansetron|أوندانسيترون زوفران|T8mg;I4mg/2ml;S4mg/5ml
+Granisetron|جرانيسيترون|I1mg/ml,3mg/3ml
+Prochlorperazine|بروكلوربيرازين|T5mg;I12.5mg/ml
+Dimenhydrinate|ديمينهيدرينات|T50mg;I50mg/ml
+Aprepitant|أبريبيتانت|C125mg
+Fosaprepitant|فوسابريبيتانت|I150mg
+Loperamide|لوبيراميد إيموديوم|S1mg/5ml
+Racecadotril|راسيكادوتريل|C100mg;W10mg,30mg
+Oral Rehydration Salts|محلول معالجة الجفاف|W20.5g
+Bisacodyl|بيساكوديل دولكولاكس|P5mg,10mg
+Glycerin|جليسرين|P1g infant,2g adult
+Senna|سنا|S7.5mg/5ml
+Sodium Picosulfate|بيكوسلفات|D7.5mg/ml oral
+Macrogol+Electrolytes|ماكروجول تحضير القولون|W13.8g,64g
+Sodium Phosphate Enema|حقنة شرجية فوسفات|Z133ml
+Psyllium|سيلليوم ألياف|W3.4g
+Mesalazine|ميسالازين|X1g;P1g;Z1g,4g
+Budesonide|بوديزونيد|C3mg;B0.25mg/ml;N64mcg/dose
+Ursodeoxycholic Acid|أورسوديوكسيكوليك|C300mg;T500mg
+Pancreatin|بانكرياتين إنزيمات البنكرياس كريون|C10000 IU,25000 IU
+Terlipressin|تيرليبريسين|I1mg
+Somatostatin|سوماتوستاتين|I3mg
+Silymarin|سيليمارين|C140mg
+Ornithine Aspartate|أورنيثين أسبارتات|I5g/10ml;W3g
+Lidocaine+Hydrocortisone Rectal|مرهم بواسير|O;P
+Salbutamol|سالبوتامول فنتولين|B5mg/ml;S2mg/5ml;T2mg,4mg;I0.5mg/ml
+Ipratropium|إبراتروبيوم أتروفنت|B0.25mg/2ml;H20mcg/dose
+Ipratropium+Salbutamol|إبراتروبيوم سالبوتامول كومبيفنت|B0.5/2.5mg
+Salmeterol+Fluticasone|سالميتيرول فلوتيكازون سيريتايد|H25/50mcg,25/125mcg,25/250mcg,50/250mcg diskus,50/500mcg diskus
+Formoterol+Budesonide|فورموتيرول بوديزونيد سيمبيكورت|H4.5/80mcg,4.5/160mcg,9/320mcg
+Formoterol+Beclomethasone|فورموتيرول بيكلوميثازون|H6/100mcg
+Umeclidinium+Vilanterol|أوميكليدينيوم فيلانتيرول|H62.5/25mcg
+Fluticasone Furoate+Vilanterol|فلوتيكازون فيلانتيرول|H100/25mcg,200/25mcg
+Fluticasone|فلوتيكازون|H50mcg,125mcg,250mcg;N50mcg/dose
+Tiotropium|تيوتروبيوم|H2.5mcg/dose
+Montelukast|مونتيلوكاست سنجولير|T4mg chewable,5mg chewable;W4mg
+Theophylline|ثيوفيلين|X300mg;S50mg/5ml
+Omalizumab|أوماليزوماب|I150mg
+Mometasone|موميتازون|N50mcg/dose;K0.1%;O0.1%
+Azelastine|أزيلاستين|N0.1%;D0.05%
+Xylometazoline|زيلوميتازولين أوتريفين|N0.05%,0.1%
+Oxymetazoline|أوكسي ميتازولين|N0.05%
+Sodium Chloride Nasal|محلول ملحي للأنف|N0.65%,0.9%
+Pseudoephedrine|سودوإيفيدرين|T60mg
+Cetirizine|سيتريزين|S5mg/5ml
+Levocetirizine|ليفوسيتريزين|T5mg
+Loratadine|لوراتادين|S5mg/5ml
+Desloratadine|ديسلوراتادين|T5mg;S2.5mg/5ml
+Fexofenadine|فيكسوفينادين|T120mg;S30mg/5ml
+Chlorpheniramine|كلورفينيرامين|S2mg/5ml;I10mg/ml
+Diphenhydramine|ديفينهيدرامين|S12.5mg/5ml;I50mg/ml
+Hydroxyzine|هيدروكسيزين|S10mg/5ml;T10mg
+Promethazine|بروميثازين|S5mg/5ml
+Acetylcysteine|أسيتيل سيستيين|I200mg/ml;W200mg
+Ambroxol|أمبروكسول|S15mg/5ml,30mg/5ml
+Bromhexine|برومهيكسين|S4mg/5ml
+Guaifenesin|جوايفينيسين|S100mg/5ml
+Carbocisteine|كاربوسيستيين|S125mg/5ml,250mg/5ml
+Dornase Alfa|دورناز ألفا|B2.5mg/2.5ml
+Sodium Chloride Hypertonic Nebuliser|محلول ملحي مركز للاستنشاق|B3%,7%
+Poractant Alfa|سيرفاكتانت|L80mg/ml
+Caffeine Citrate|كافيين سترات|I20mg/ml;S20mg/ml
+Phenytoin|فينيتوين|C100mg;S30mg/5ml,125mg/5ml;I100mg/2ml
+Fosphenytoin|فوسفينيتوين|I50mg PE/ml
+Carbamazepine|كاربامازيبين تجريتول|X200mg,400mg;S100mg/5ml
+Sodium Valproate|فالبروات ديباكين|X500mg;S200mg/5ml,57.64mg/ml
+Levetiracetam|ليفيتيراسيتام كيبرا|T250mg,750mg,1000mg;S100mg/ml;I500mg/5ml
+Lamotrigine|لاموتريجين|T25mg,50mg
+Topiramate|توبيراميت|T25mg,50mg
+Lacosamide|لاكوساميد|T50mg,150mg,200mg;I200mg/20ml
+Phenobarbital|فينوباربيتال|T15mg,60mg;S15mg/5ml|n
+Vigabatrin|فيجاباترين|T500mg;W500mg
+Ethosuximide|إيثوسكسيميد|S250mg/5ml
+Clobazam|كلوبازام|T10mg|y
+Clonazepam|كلونازيبام|T2mg;D2.5mg/ml oral|y
+Gabapentin|جابابنتين|C100mg,400mg|y
+Pregabalin|بريجابالين ليريكا|C25mg,50mg,300mg|y
+Diazepam|ديازيبام|T2mg,10mg;Z5mg rectal,10mg rectal;S2mg/5ml|y
+Lorazepam|لورازيبام|T1mg,2mg;I4mg/ml|y
+Midazolam|ميدازولام|T7.5mg,15mg;I15mg/3ml,5mg/5ml,50mg/10ml|y
+Alprazolam|ألبرازولام|T0.25mg,1mg|y
+Bromazepam|برومازيبام|T1.5mg,3mg|y
+Zolpidem|زولبيديم|T5mg|y
+Zopiclone|زوبيكلون|T7.5mg|y
+Melatonin|ميلاتونين|X2mg;T3mg,5mg
+Methylphenidate|ميثيل فينيدات|T10mg;X18mg,27mg,36mg|n
+Atomoxetine|أتوموكسيتين|C10mg,18mg,25mg,40mg|y
+Haloperidol|هالوبيريدول|T1.5mg;D2mg/ml oral;I50mg/ml decanoate|y
+Risperidone|ريسبيريدون|T1mg,3mg,4mg;S1mg/ml;I25mg LAI,37.5mg LAI|y
+Olanzapine|أولانزابين|T5mg;I10mg|y
+Quetiapine|كويتيابين|T25mg,300mg;X50mg,200mg|y
+Aripiprazole|أريبيبرازول|T5mg,15mg;I400mg LAI|y
+Paliperidone|باليبيريدون|X3mg,9mg;I100mg LAI,150mg LAI|y
+Clozapine|كلوزابين|T25mg|y
+Chlorpromazine|كلوربرومازين|T25mg;I25mg/ml,50mg/2ml|y
+Zuclopenthixol|زوكلوبينثيكسول|I50mg/ml acuphase,200mg/ml depot|y
+Flupentixol|فلوبينتيكسول|I20mg/ml|y
+Lithium Carbonate|ليثيوم|X400mg|y
+Escitalopram|إسيتالوبرام سيبراليكس|T5mg,20mg|y
+Citalopram|سيتالوبرام|T10mg,40mg|y
+Sertraline|سيرترالين|T100mg|y
+Paroxetine|باروكسيتين|X12.5mg,25mg|y
+Venlafaxine|فينلافاكسين|X37.5mg,150mg|y
+Duloxetine|دولوكسيتين|C30mg|y
+Mirtazapine|ميرتازابين|T15mg|y
+Amitriptyline|أميتريبتيلين|T10mg,50mg|y
+Trazodone|ترازودون|T50mg,100mg|y
+Procyclidine|بروسيكليدين|T5mg;I10mg/2ml
+Benztropine|بنزتروبين|T2mg;I2mg/2ml
+Levodopa+Carbidopa|ليفودوبا كاربيدوبا سينيميت|T100/25mg;X200/50mg
+Levodopa+Benserazide|ليفودوبا بنسيرازيد مادوبار|T200/50mg,100/25mg
+Ropinirole|روبينيرول|T0.25mg,1mg,2mg
+Rasagiline|راساجيلين|T1mg
+Selegiline|سيليجيلين|T5mg
+Donepezil|دونيبيزيل|T5mg
+Memantine|ميمانتين|T5mg,20mg
+Rivastigmine|ريفاستيجمين|A4.6mg/24h,9.5mg/24h
+Pyridostigmine|بيريدوستيجمين|T60mg
+Neostigmine|نيوستيجمين|I2.5mg/ml
+Edrophonium|إدروفونيوم|I10mg/ml
+Riluzole|ريلوزول|T50mg
+Interferon Beta-1a|إنترفيرون بيتا|I30mcg,44mcg
+Fingolimod|فينجوليمود|C0.5mg
+Natalizumab|ناتاليزوماب|I300mg/15ml
+Ocrelizumab|أوكريليزوماب|I300mg/10ml
+Sumatriptan|سوماتريبتان|T100mg;I6mg/0.5ml
+Rizatriptan|ريزاتريبتان|T10mg
+Baclofen|باكلوفين|T25mg;I0.05mg/ml intrathecal,10mg/5ml intrathecal
+Tizanidine|تيزانيدين|T2mg
+Dantrolene|دانترولين|C25mg;I20mg
+Botulinum Toxin A|بوتوكس|I100 IU
+Nimodipine|نيموديبين|I10mg/50ml
+Mannitol|مانيتول|V10% 500ml,20% 250ml,20% 500ml
+Propofol|بروبوفول|I1% 50ml,1% 100ml,2% 50ml
+Ketamine|كيتامين|I200mg/20ml,500mg/5ml|n
+Etomidate|إيتوميدات|I20mg/10ml
+Thiopental|ثيوبنتال|I500mg,1g
+Dexmedetomidine|ديكسميديتوميدين بريسيديكس|I200mcg/2ml
+Rocuronium|روكورونيوم|I50mg/5ml
+Vecuronium|فيكورونيوم|I10mg
+Cisatracurium|سيساتراكوريوم|I10mg/5ml
+Atracurium|أتراكوريوم|I50mg/5ml
+Suxamethonium|سوكساميثونيوم سكسينيل كولين|I100mg/2ml
+Sugammadex|سوجاماديكس|I200mg/2ml
+Sevoflurane|سيفوفلوران|L250ml
+Isoflurane|أيزوفلوران|L250ml
+Desflurane|ديسفلوران|L240ml
+Lidocaine|ليدوكايين زيلوكايين|G2%;H10%;O5%;A5%
+Lidocaine+Adrenaline|ليدوكايين أدرينالين|I2%+1:200000,1%+1:100000
+Lidocaine+Prilocaine|إملا كريم مخدر|K2.5/2.5%
+Bupivacaine|بوبيفاكايين|I0.25%,0.5%
+Bupivacaine Heavy Spinal|بوبيفاكايين سبينال|I0.5%
+Levobupivacaine|ليفوبوبيفاكايين|I5mg/ml
+Ropivacaine|روبيفاكايين|I2mg/ml,7.5mg/ml,10mg/ml
+Flumazenil|فلومازينيل|I0.5mg/5ml
+Naloxone|نالوكسون|I0.02mg/ml neonatal
+Activated Charcoal|فحم نشط|W50g
+Pralidoxime|براليدوكسيم|I1g
+Physostigmine|فيسوستيجمين|I1mg/ml
+Deferoxamine|ديفيروكسامين|I500mg
+Deferasirox|ديفيراسيروكس|T125mg,250mg,360mg,500mg
+Dimercaprol|ديميركابرول|I50mg/ml
+Hydroxocobalamin|هيدروكسوكوبالامين|I1mg/ml,5g
+Methylene Blue|أزرق الميثيلين|I1%
+Fomepizole|فوميبيزول|I1g/ml
+Digoxin Immune Fab|مضاد الديجوكسين|I40mg
+Snake Antivenom|مصل الثعابين|I10ml
+Scorpion Antivenom|مصل العقارب|I1ml,5ml
+Lipid Emulsion|دهون وريدية إنتراليبيد|V20% 100ml,20% 250ml
+Calcium Folinate|فولينات الكالسيوم ليوكوفورين|I50mg/5ml;T15mg
+Glucarpidase|جلوكاربيداز|I1000 IU
+Sodium Chloride|محلول ملحي صوديوم كلورايد|V0.9% 50ml,0.9% 250ml;I0.9% 10ml,23.4% 30ml
+Sterile Water for Injection|ماء معقم للحقن|I10ml;V500ml,1000ml
+Dextrose 5%|دكستروز|V100ml,250ml,1000ml
+Dextrose 5%+Sodium Chloride 0.45%|دكستروز وملح|V500ml,1000ml
+Dextrose 5%+Sodium Chloride 0.9%|دكستروز وملح|V500ml,1000ml
+Dextrose 10%|دكستروز|V250ml
+Ringer Lactate|رينجر لاكتات|V1000ml
+Plasma-Lyte|بلازما لايت|V500ml,1000ml
+Potassium Chloride|كلوريد البوتاسيوم|I20mEq/10ml,40mEq/20ml;V20mEq/100ml,40mEq/1000ml NS;S20mEq/15ml;X750mg
+Potassium Phosphate|فوسفات البوتاسيوم|I3mmol/ml
+Sodium Phosphate|فوسفات الصوديوم|I3mmol/ml
+Sodium Glycerophosphate|جليسروفوسفات الصوديوم|I1mmol/ml
+Phosphate Effervescent|فوسفات فوار|T500mg
+Calcium Chloride|كلوريد الكالسيوم|I10% 10ml
+Calcium Gluconate|جلوكونات الكالسيوم|I10% 10ml
+Calcium Carbonate|كربونات الكالسيوم|T600mg,1250mg
+Sodium Bicarbonate|بيكربونات الصوديوم|I8.4% 50ml,4.2% 10ml;T500mg,600mg
+Sodium Acetate|أسيتات الصوديوم|I2mEq/ml
+Trace Elements|عناصر نادرة|I10ml adult,10ml pediatric
+Multivitamin IV|فيتامينات وريدية|I10ml adult,5ml pediatric
+Cholecalciferol|فيتامين د كوليكالسيفيرول|T1000 IU,2000 IU,5000 IU;C10000 IU;D400 IU/drop,2800 IU/ml;I300000 IU/ml
+Cyanocobalamin|فيتامين ب12 سيانوكوبالامين|T1000mcg
+Thiamine|ثيامين فيتامين ب1|T100mg
+Pyridoxine|بيريدوكسين فيتامين ب6|T40mg,50mg;I100mg/2ml
+Vitamin B-Complex|فيتامين ب مركب|T;I2ml
+Folic Acid|حمض الفوليك|T1mg,400mcg
+Ferrous Sulfate|حديد فيروز سلفات|S125mg/5ml;D75mg/ml oral
+Ferrous Fumarate+Folic Acid|حديد وفوليك|T
+Iron Polymaltose|حديد|S50mg/5ml;D50mg/ml oral
+Ferric Carboxymaltose|حديد وريدي فيرينجكت|I500mg/10ml
+Zinc Sulfate|زنك|S10mg/5ml
+Magnesium|مغنيسيوم|T250mg
+Pediatric Multivitamin|فيتامينات أطفال|S;D
+Oxytocin|أوكسيتوسين|I5 IU/ml
+Methylergometrine|ميثيل إرجومترين|I0.2mg/ml;T0.125mg
+Carboprost|كاربوبروست|I250mcg/ml
+Dinoprostone|دينوبروستون|G1mg,2mg;P10mg insert
+Atosiban|أتوسيبان|I37.5mg/5ml
+Terbutaline|تيربوتالين|I0.5mg/ml
+Anti-D Immunoglobulin|أنتي دي|I300mcg
+Human Immunoglobulin IV|جلوبيولين مناعي|V5g,10g
+Hepatitis B Immunoglobulin|جلوبيولين الكبد ب|I200 IU
+Tetanus Immunoglobulin|جلوبيولين الكزاز|I250 IU
+Rabies Immunoglobulin|جلوبيولين السعار|I150 IU/ml
+Tetanus Toxoid Vaccine|تطعيم الكزاز|I0.5ml
+Hepatitis B Vaccine|تطعيم الكبد ب|I10mcg pediatric,20mcg adult
+Influenza Vaccine|تطعيم الإنفلونزا|I0.5ml
+Pneumococcal Vaccine|تطعيم المكورات الرئوية|I0.5ml
+Meningococcal ACWY Vaccine|تطعيم الحمى الشوكية|I0.5ml
+Rabies Vaccine|تطعيم السعار|I1ml
+Tuberculin PPD|اختبار الدرن|I5 TU/0.1ml
+Tamsulosin+Dutasteride|تامسولوسين دوتاستيرايد|C0.4/0.5mg
+Dutasteride|دوتاستيرايد|C0.5mg
+Alfuzosin|ألفوزوسين|X10mg
+Solifenacin|سوليفيناسين|T5mg,10mg
+Mirabegron|ميرابيجرون|X25mg,50mg
+Oxybutynin|أوكسيبوتينين|S5mg/5ml
+Sildenafil|سيلدينافيل|T20mg,25mg,100mg;I10mg/12.5ml
+Tadalafil|تادالافيل|T5mg,20mg
+Bosentan|بوسنتان|T62.5mg,125mg
+Potassium Citrate|سترات البوتاسيوم|X10mEq;W
+Sodium Polystyrene Sulfonate|كايكسيلات|W15g
+Calcium Polystyrene Sulfonate|كالسيوم بوليسترين|W5g
+Sodium Zirconium Cyclosilicate|زيركونيوم|W5g,10g
+Prednisolone+Neomycin|بريدنيزولون نيوميسين|D;E
+Methotrexate|ميثوتريكسات|T10mg;I50mg/2ml,15mg prefilled,25mg prefilled
+Hydroxychloroquine|هيدروكسي كلوروكين|T400mg
+Leflunomide|ليفلونوميد|T10mg,20mg
+Azathioprine|أزاثيوبرين|T25mg
+Mycophenolate Mofetil|ميكوفينولات|C250mg;I500mg
+Mycophenolic Acid|حمض الميكوفينوليك|T180mg,360mg
+Tacrolimus|تاكروليموس|C0.5mg,5mg;X0.5mg,1mg,5mg;I5mg/ml;O0.03%,0.1%
+Cyclosporine|سيكلوسبورين|C25mg,50mg;S100mg/ml;I50mg/ml;D0.05%
+Sirolimus|سيروليموس|T1mg
+Everolimus|إيفيروليموس|T0.25mg,0.75mg
+Basiliximab|باسيليكسيماب|I20mg
+Antithymocyte Globulin|جلوبيولين مضاد للخلايا|I25mg
+Adalimumab|أداليموماب|I40mg/0.4ml
+Etanercept|إيتانيرسبت|I25mg,50mg
+Tocilizumab|توسيليزوماب|I80mg/4ml,200mg/10ml,162mg/0.9ml
+Rituximab|ريتوكسيماب|I100mg/10ml,500mg/50ml
+Secukinumab|سيكوكينوماب|I150mg/ml
+Ustekinumab|أوستيكينوماب|I45mg/0.5ml,90mg/ml
+Dupilumab|دوبيلوماب|I300mg/2ml
+Vedolizumab|فيدوليزوماب|I300mg
+Tofacitinib|توفاسيتينيب|T5mg
+Febuxostat|فيبوكسوستات|T40mg
+Rasburicase|راسبوريكاز|I1.5mg
+Cyclophosphamide|سيكلوفوسفاميد|T50mg;I200mg,500mg,1g
+Ifosfamide|إيفوسفاميد|I1g,2g
+Mesna|ميسنا|I400mg/4ml
+Doxorubicin|دوكسوروبيسين|I10mg/5ml,50mg/25ml
+Epirubicin|إبيروبيسين|I50mg/25ml
+Cisplatin|سيسبلاتين|I10mg/10ml,50mg/50ml
+Carboplatin|كاربوبلاتين|I150mg/15ml,450mg/45ml
+Oxaliplatin|أوكساليبلاتين|I50mg/10ml,100mg/20ml
+Fluorouracil|فلورويوراسيل|I500mg/10ml;K5%
+Capecitabine|كابيسيتابين|T150mg,500mg
+Gemcitabine|جيمسيتابين|I200mg,1g
+Cytarabine|سيتارابين|I100mg,1g
+Paclitaxel|باكليتاكسيل|I100mg/16.7ml,300mg/50ml
+Docetaxel|دوسيتاكسيل|I20mg,80mg
+Vincristine|فينكريستين|I1mg/ml
+Vinblastine|فينبلاستين|I10mg/10ml
+Etoposide|إيتوبوسيد|I100mg/5ml
+Irinotecan|إرينوتيكان|I40mg/2ml,100mg/5ml
+Bleomycin|بليوميسين|I15 units
+Mercaptopurine|ميركابتوبورين|T50mg
+Hydroxyurea|هيدروكسي يوريا|C500mg
+Imatinib|إيماتينيب|T100mg,400mg
+Trastuzumab|تراستوزوماب|I440mg,600mg/5ml
+Bevacizumab|بيفاسيزوماب|I100mg/4ml,400mg/16ml
+Pembrolizumab|بيمبروليزوماب|I100mg/4ml
+Nivolumab|نيفولوماب|I40mg/4ml,100mg/10ml
+Bortezomib|بورتيزوميب|I3.5mg
+Lenalidomide|ليناليدوميد|C10mg,25mg
+Tamoxifen|تاموكسيفين|T10mg,20mg
+Anastrozole|أناستروزول|T1mg
+Bicalutamide|بيكالوتاميد|T50mg
+Leuprorelin|ليوبروريلين|I3.75mg,11.25mg
+Goserelin|جوسيريلين|I3.6mg,10.8mg
+Atropine|أتروبين|D0.5%,1%
+Tropicamide|تروبيكاميد|D0.5%,1%
+Cyclopentolate|سيكلوبنتولات|D1%
+Pilocarpine|بيلوكاربين|D2%
+Timolol|تيمولول|D0.25%
+Dorzolamide|دورزولاميد|D2%
+Dorzolamide+Timolol|دورزولاميد تيمولول|D2/0.5%
+Brimonidine|بريمونيدين|D0.2%,0.15%
+Brinzolamide|برينزولاميد|D1%
+Bimatoprost|بيماتوبروست|D0.01%,0.03%
+Travoprost|ترافوبروست|D0.004%
+Tobramycin+Dexamethasone|توبراميسين ديكساميثازون توبرادكس|D0.3/0.1%;U0.3/0.1%
+Fluorometholone|فلوروميثولون|D0.1%
+Olopatadine|أولوباتادين|D0.1%,0.2%
+Ketotifen|كيتوتيفين|D0.025%;T1mg;S1mg/5ml
+Sodium Hyaluronate|هيالورونات قطرة مرطبة|D0.1%,0.2%
+Carbomer|كاربومير جل للعين|U0.2%
+Carboxymethylcellulose|كربوكسي ميثيل سيليلوز|D0.5%,1%
+Tetracaine|تتراكايين|D0.5%
+Proparacaine|بروباراكايين|D0.5%
+Fluorescein|فلوريسئين|D2%;I10%
+Ranibizumab|رانيبيزوماب|I10mg/ml
+Aflibercept|أفليبرسبت|I40mg/ml
+Ciprofloxacin+Dexamethasone|سيبروفلوكساسين ديكساميثازون|E0.3/0.1%
+Betamethasone+Neomycin|بيتاميثازون نيوميسين|D0.1/0.5%;E0.1/0.5%
+Glycerin Ear Drops|جليسرين للأذن|E
+Betamethasone Valerate|بيتاميثازون بيتنوفيت|K0.1%;O0.1%;L0.1%
+Betamethasone+Fusidic Acid|بيتاميثازون فيوسيديك فيوسيكورت|K0.1/2%
+Betamethasone+Clotrimazole|بيتاميثازون كلوتريمازول|K0.05/1%
+Betamethasone+Salicylic Acid|بيتاميثازون ساليسيليك|O0.05/3%;L0.05/2%
+Clobetasol|كلوبيتاسول ديرموفيت|K0.05%;O0.05%;Q0.05%
+Hydrocortisone+Fusidic Acid|هيدروكورتيزون فيوسيديك فيوسيدين هـ|K1/2%
+Hydrocortisone+Miconazole|هيدروكورتيزون ميكونازول|K1/2%
+Fluocinolone|فلوسينولون|K0.025%;O0.025%
+Triamcinolone+Nystatin+Neomycin+Gramicidin|كيناكومب|K;O
+Bacitracin+Neomycin|باسيتراسين نيوميسين|O;W
+Mupirocin|موبيروسين باكتروبان|K2%
+Calamine|كالامين|L8%
+Zinc Oxide|زنك أوكسيد|K;O15%,40%
+White Soft Paraffin|فازلين vaseline|O100%
+Emollient Cream|كريم مرطب|K
+Urea|يوريا|K10%,20%
+Salicylic Acid|حمض الساليسيليك|O5%,40%;L
+Dexpanthenol|ديكسبانثينول بانثينول|K5%;O5%
+Benzoyl Peroxide|بنزويل بيروكسيد|G5%,10%
+Adapalene|أدابالين|G0.1%
+Tretinoin|تريتينوين|K0.025%,0.05%
+Isotretinoin|أيزوتريتينوين|C10mg,20mg
+Azelaic Acid|حمض الأزيليك|K20%
+Calcipotriol|كالسيبوتريول|O50mcg/g
+Calcipotriol+Betamethasone|كالسيبوتريول بيتاميثازون|O;G
+Imiquimod|إيميكويمود|K5%
+Pimecrolimus|بيميكروليموس|K1%
+Beta-Sitosterol|بيتا سيتوستيرول ميبو|O0.25%
+Heparinoid|هيبارينويد هيرودويد|K0.3%;G0.3%
+Diethylamine Salicylate|كريم مساج مسكن|K10%
+Capsaicin|كابسيسين|K0.025%,0.075%
+Povidone Iodine|بوفيدون أيودين بيتادين|O10%;Q7.5% scrub;L1% mouthwash
+Chlorhexidine|كلورهيكسيدين|L0.12% mouthwash,0.2% mouthwash,2% in alcohol 70%
+Alcohol|كحول|L70%
+Benzydamine|بنزيدامين|L0.15% mouthwash;H0.15%
+Choline Salicylate|جل الفم|G8.7% oral
+Silver Nitrate|نترات الفضة|L stick
+Potassium Permanganate|برمنجنات البوتاسيوم|T400mg
+Selenium Sulfide|كبريتيد السيلينيوم|Q2.5%
+Coal Tar|قطران|Q
+Miconazole+Zinc Oxide|ميكونازول زنك|O0.25%
+Diosmin+Hesperidin|ديوسمين دافلون|T500mg,1000mg
+Glucosamine|جلوكوزامين|T500mg,1500mg
+Orlistat|أورليستات|C120mg
+Lactobacillus Probiotic|بروبيوتيك|C;W
+Thalidomide|ثاليدوميد|C50mg
+Penicillamine|بنسيلامين|C250mg
+Alprostadil|ألبروستاديل|I500mcg/ml
+Ibuprofen IV|إيبوبروفين وريدي|I400mg/4ml,10mg/2ml neonatal
+Levocarnitine|ليفوكارنيتين|S1g/10ml;I1g/5ml
+Diazoxide|ديازوكسيد|S50mg/ml
+Tolvaptan|تولفابتان|T15mg,30mg
+Midodrine|ميدودرين|T2.5mg,5mg
+Trimetazidine|تريميتازيدين|X35mg
+Varenicline|فارينيكلين|T0.5mg,1mg
+Nicotine|نيكوتين|A7mg/24h,14mg/24h,21mg/24h;T2mg gum,4mg gum
+Iohexol|يوهيكسول صبغة|I300mg I/ml,350mg I/ml
+Gadobutrol|جادوبوترول صبغة رنين|I1mmol/ml
+Barium Sulfate|باريوم|S`;
+let fsCatalog=null;
+function fsNorm(v){
+  return String(v||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')
+    .replace(/(\d)\s+(?=(mg|mcg|g|ml|iu|meq|%))/g,'$1').replace(/\s+/g,' ').trim();
+}
+function fsBuildCatalog(){
+  const out=[],seen=new Set(),cats={};
+  const add=(name,form,cat,ar)=>{
+    const k=fsNorm(name)+'|'+form;
+    if(!name||seen.has(k)) return;
+    seen.add(k); out.push({name,form,cat,k:fsNorm(name+' '+(ar||'')+' '+form+' '+(FS_EN[form]||''))});
+  };
+  DRUG_DB.forEach(d=>{
+    if(!cats[d.n]||d.t!=='regular') cats[d.n]=d.t;
+    // أصناف مكررة أو شكلها غير دقيق في القائمة القديمة
+    if(/ Cream$|^Fresh Frozen/.test(d.n)||(d.f==='شراب'&&(d.c==='150mg/ml'||d.c==='4mg'))) return;
+    add((d.n+' '+(d.c||'')).trim(),d.f,d.t,d.a);
+  });
+  FS_LIST.split('\n').forEach(l=>{
+    const [n,ar,forms,flag]=l.split('|');
+    const cat=flag==='n'?'narcotic':flag==='y'?'psycho':(cats[n]||'regular');
+    forms.split(';').forEach(g=>g.slice(1).split(',').forEach(c=>add((n+' '+c).trim(),FS_FORMS[g[0]],cat,ar)));
+  });
+  drugs.forEach(d=>add((d.name||'').trim(),d.type||'',d.cat||d.category||'regular',''));
+  return out.sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true}));
+}
+
+// ── التنبيهات: تشتغل طول ما الصفحة مفتوحة ──
+let fsAudio=null;
+document.addEventListener('pointerdown',()=>{try{fsAudio=fsAudio||new (window.AudioContext||window.webkitAudioContext)();if(fsAudio.state==='suspended')fsAudio.resume();}catch(e){}});
+function fsBeep(){
+  try{
+    if(!fsAudio) return;
+    [0,.22].forEach((t,i)=>{
+      const o=fsAudio.createOscillator(),g=fsAudio.createGain(),s=fsAudio.currentTime+t;
+      o.frequency.value=i?1100:820; g.gain.setValueAtTime(.25,s); g.gain.exponentialRampToValueAtTime(.001,s+.2);
+      o.connect(g).connect(fsAudio.destination); o.start(s); o.stop(s+.2);
+    });
+  }catch(e){}
+}
+function fsAlert(text,tab){
+  const box=document.getElementById('fs-alerts');
+  const el=document.createElement('div');
+  el.className='fs-alert'; el.setAttribute('role','status');
+  const t=document.createElement('button'); t.className='fs-alert-text'; t.textContent=text;
+  t.onclick=()=>{document.querySelector(`.tab-btn[data-tab="${tab}"]`)?.click();el.remove();};
+  const x=document.createElement('button'); x.className='fs-alert-x'; x.textContent='✕'; x.setAttribute('aria-label','إغلاق'); x.onclick=()=>el.remove();
+  el.append(t,x); box.prepend(el);
+  while(box.children.length>4) box.lastChild.remove();
+  fsBeep();
+  try{if(document.hidden&&'Notification' in window&&Notification.permission==='granted') new Notification('TecPharmacy',{body:text});}catch(e){}
+}
+function fsNotifyBtn(){
+  const ask='Notification' in window&&Notification.permission==='default';
+  document.querySelectorAll('.fs-notify').forEach(b=>b.style.display=ask?'inline-flex':'none');
+}
+function fsAskNotify(){try{Notification.requestPermission().then(fsNotifyBtn);}catch(e){}}
 
 function stopFs(){
   if(fsUnsubMine) fsUnsubMine();
   if(fsUnsubIn) fsUnsubIn();
-  fsUnsubMine=fsUnsubIn=null; fsDocs=[]; fsKnown=null; fsItems=[]; fsPick=null; fsF='all';
-  document.getElementById('fs-inbox').innerHTML='';
-  document.getElementById('my-fs').innerHTML='';
+  fsUnsubMine=fsUnsubIn=null; fsDocs=[]; fsKnown=fsMine=null; fsPick=null; fsF='all'; fsCatalog=null;
+  clearFs(); setFsType('ward');
+  ['fs-inbox','my-fs','fs-alerts'].forEach(i=>document.getElementById(i).innerHTML='');
 }
 
+// ── شاشة التمريض ──
+function setFsType(t){
+  fsType=t;
+  document.getElementById('fs-t-ward').classList.toggle('active',t==='ward');
+  document.getElementById('fs-t-dis').classList.toggle('active',t==='discharge');
+  document.getElementById('fs-file-wrap').style.display=t==='discharge'?'block':'none';
+  document.getElementById('fs-items-hint').style.display=t==='discharge'?'block':'none';
+}
 function onFsSearch(){
-  const q=document.getElementById('fs-drug').value.trim().toLowerCase();
+  fsPick=null;
+  const raw=document.getElementById('fs-drug').value.trim(),q=fsNorm(raw);
   const sug=document.getElementById('fs-sug');
-  const seen=new Set();
-  // كل دواء يظهر مرة وحدة حتى لو له أكثر من تاريخ انتهاء
-  fsMatches=drugs.filter(d=>{
-    const n=(d.name||'').trim(),k=n.toLowerCase();
-    if(!n||seen.has(k)||(q&&!k.includes(q))) return false;
-    seen.add(k); return true;
-  }).slice(0,10);
-  if(!fsMatches.length){sug.style.display='none';return;}
+  if(q.length<2){sug.style.display='none';return;}
+  fsCatalog=fsCatalog||fsBuildCatalog();
+  const words=q.split(' ');
+  fsMatches=fsCatalog.filter(d=>words.every(w=>d.k.includes(w)))
+    .sort((a,b)=>b.k.startsWith(words[0])-a.k.startsWith(words[0])).slice(0,40);
   sug.innerHTML=fsMatches.map((d,i)=>`<div class="drug-sug-item" onclick="selFsDrug(${i})">
-    <div style="font-weight:700;font-size:13px">${fsEsc(d.name)}${fsCat(d.cat||d.category)}</div>
-    <div style="font-size:11px;color:var(--text-muted)">${fsEsc(d.type||'')}</div></div>`).join('');
+    <div style="font-weight:700;font-size:13px" dir="auto">${fsEsc(d.name)}${fsCat(d.cat)}</div>
+    <div style="font-size:11px;color:var(--text-muted)">${fsEsc(d.form)}</div></div>`).join('')+
+    `<div class="drug-sug-item" onclick="selFsDrug(-1)"><div style="font-weight:700;font-size:13px;color:var(--accent)">✍️ مو بالقائمة؟ اطلبه كما كتبته: ${fsEsc(raw)}</div></div>`;
   sug.style.display='block';
 }
+function fsPiece(form){
+  if(/أقراص|كبسول/.test(form)) return 'حبة';
+  if(form==='حقن'||form==='أمبول') return 'أمبول/فيال';
+  if(form==='تحاميل') return 'تحميلة';
+  if(form==='لصقات') return 'لصقة';
+  if(form==='مسحوق') return 'كيس';
+  return form?'عبوة':'حبة';
+}
 function selFsDrug(i){
-  fsPick=fsMatches[i];
+  fsPick=i<0?{name:document.getElementById('fs-drug').value.trim(),form:'',cat:''}:fsMatches[i];
   document.getElementById('fs-drug').value=fsPick.name;
   document.getElementById('fs-sug').style.display='none';
+  document.getElementById('fs-piece').textContent=fsPiece(fsPick.form);
   document.getElementById('fs-qty').focus();
 }
-
 function addToFs(){
-  const drug=document.getElementById('fs-drug').value.trim();
-  const qty=+document.getElementById('fs-qty').value;
-  const st=document.getElementById('fs-stock').value;
-  if(!drug){showMsg('⚠️ أدخل اسم الدواء');return;}
+  const qty=+document.getElementById('fs-qty').value,u=document.getElementById('fs-unit');
+  if(!fsPick){showMsg('⚠️ اختر الدواء من القائمة');return;}
   if(!Number.isInteger(qty)||qty<=0){showMsg('⚠️ أدخل كمية صحيحة');return;}
-  if(st!==''&&+st<0){showMsg('⚠️ المتبقي ما يكون بالسالب');return;}
-  if(fsItems.some(i=>i.drug.toLowerCase()===drug.toLowerCase())){showMsg('⚠️ الدواء مضاف من قبل');return;}
-  const m=(fsPick&&fsPick.name===drug)?fsPick:drugs.find(d=>(d.name||'').trim().toLowerCase()===drug.toLowerCase());
-  fsItems.push({drug,qty,stock:st===''?null:+st,cat:m?(m.cat||m.category||'regular'):'',id:Date.now()});
-  ['fs-drug','fs-qty','fs-stock'].forEach(x=>document.getElementById(x).value='');
+  if(!u.value){showMsg('⚠️ اختر نوع الكمية: بوكس أو بالحبة');return;}
+  const unit=u.value==='box'?'بوكس':fsPiece(fsPick.form);
+  if(fsItems.some(i=>i.drug===fsPick.name&&i.form===fsPick.form)){showMsg('⚠️ الدواء مضاف من قبل');return;}
+  fsItems.push({drug:fsPick.name,form:fsPick.form,cat:fsPick.cat||'',qty,unit,id:Date.now()});
+  fsResetLine(); renderFsList(); document.getElementById('fs-drug').focus();
+}
+function fsResetLine(){
+  fsPick=null;
+  ['fs-drug','fs-qty','fs-unit'].forEach(x=>document.getElementById(x).value='');
+  document.getElementById('fs-piece').textContent='حبة';
   document.getElementById('fs-sug').style.display='none';
-  fsPick=null; renderFsList();
-  document.getElementById('fs-drug').focus();
 }
 function removeFsItem(id){fsItems=fsItems.filter(i=>i.id!==id);renderFsList();}
 function clearFs(){
-  fsItems=[];renderFsList();
+  fsItems=[]; fsResetLine(); renderFsList();
   document.getElementById('fs-note').value='';
+  document.getElementById('fs-file').value='';
   document.getElementById('fs-urgent').checked=false;
 }
 function renderFsList(){
@@ -2899,70 +3683,95 @@ function renderFsList(){
   if(!fsItems.length){wrap.innerHTML='<div style="font-size:13px;color:var(--text-muted);padding:8px">لم تضف أي أدوية بعد</div>';return;}
   wrap.innerHTML=fsItems.map(i=>`
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--surface2);border-radius:10px;margin-bottom:6px">
-      <span style="font-weight:600;font-size:13px">${fsEsc(i.drug)}${fsCat(i.cat)}</span>
+      <span style="font-weight:600;font-size:13px">${fsEsc(i.drug)}${fsCat(i.cat)} <span style="font-size:11px;font-weight:400;color:var(--text-muted)">${fsEsc(i.form)}</span></span>
       <div style="display:flex;align-items:center;gap:10px;white-space:nowrap">
-        ${i.stock!==null?`<span style="font-size:11px;color:var(--text-muted)">المتبقي ${i.stock}</span>`:''}
-        <span style="background:#0099ff15;color:var(--accent2);padding:3px 10px;border-radius:20px;font-weight:700;font-size:12px">📦 ${i.qty}</span>
+        <span style="background:#0099ff15;color:var(--accent2);padding:3px 10px;border-radius:20px;font-weight:700;font-size:12px">${fsQty(i)}</span>
         <button onclick="removeFsItem(${i.id})" aria-label="حذف" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:16px;line-height:1">✕</button>
       </div>
     </div>`).join('');
 }
-
 async function submitFs(){
   if(!CU||!fbDb) return;
-  if(!fsItems.length){showMsg('⚠️ أضف أدوية للقائمة');return;}
-  const btn=document.getElementById('fs-send');
-  const n=fsItems.length;
+  const file=document.getElementById('fs-file').value.trim(),dis=fsType==='discharge';
+  if(dis&&!/^[A-Za-z0-9\-\/]{2,20}$/.test(file)){showMsg('⚠️ اكتب رقم ملف المريض (أرقام فقط بدون الاسم)');return;}
+  if(document.getElementById('fs-drug').value.trim()){showMsg('⚠️ فيه دواء ما أضفته، اضغط ➕ أضف أو امسحه');return;}
+  if(!dis&&!fsItems.length){showMsg('⚠️ أضف أدوية للقائمة');return;}
+  const btn=document.getElementById('fs-send'),n=fsItems.length;
   btn.disabled=true;
   try{
-    await fbDb.collection(FS_COL).add({
-      items:fsItems.map(({drug,qty,stock,cat})=>({drug,qty,stock,cat})),
+    const data={
+      type:fsType,
+      items:fsItems.map(({drug,form,cat,qty,unit})=>({drug,form,cat,qty,unit})),
       note:document.getElementById('fs-note').value.trim(),
       urgent:document.getElementById('fs-urgent').checked,
       status:'pending',
       fromUid:CU.uid,fromName:CUD.name||'',fromDept:CUD.dept||'',
       createdAt:firebase.firestore.FieldValue.serverTimestamp()
-    });
+    };
+    if(dis) data.patientFile=file;
+    await fbDb.collection(FS_COL).add(data);
     clearFs();
     showMsg('✅ وصل الطلب للصيدلية');
-    logActivity('🩺 طلب Floor Stock',`${n} صنف — ${CUD.dept||CUD.name}`);
+    logActivity(dis?'🏠 طلب أدوية خروج':'🩺 طلب تمريض',`${n?n+' صنف — ':''}${CUD.dept||CUD.name}`);
   }catch(e){ showMsg('❌ ما انرسل الطلب، حاول مرة ثانية'); }
   btn.disabled=false;
 }
 
+// ── عرض الطلب ──
 function fsItemsHtml(r){
-  const done=r.status==='approved'||r.status==='delivered';
-  return `<div class="fs-table"><table><thead><tr><th>الدواء</th><th>المتبقي</th><th>المطلوب</th>${done?'<th>المصروف</th>':''}</tr></thead><tbody>
-    ${(r.items||[]).map(i=>`<tr><td style="font-weight:700">${fsEsc(i.drug)}${fsCat(i.cat)}</td><td>${i.stock??'—'}</td><td>${i.qty}</td>
-    ${done?`<td style="font-weight:700;color:${i.given<i.qty?'var(--warn)':'var(--success)'}">${i.given===0?'غير متوفر':i.given}</td>`:''}</tr>`).join('')}
+  if(!r.items?.length) return '<div class="req-meta" style="margin:6px 0">الأدوية حسب وصفة الخروج في ملف المريض</div>';
+  const done=fsReady(r)||r.status==='delivered';
+  return `<div class="fs-table"><table><thead><tr><th>الدواء</th><th>المطلوب</th>${done?'<th>التجهيز</th>':''}</tr></thead><tbody>
+    ${r.items.map(i=>`<tr><td><b dir="auto">${fsEsc(i.drug)}${fsCat(i.cat)}</b> <span style="color:var(--text-muted)">${fsEsc(i.form||'')}</span></td><td style="white-space:nowrap">${fsQty(i)}</td>
+    ${done?`<td style="font-weight:700;color:${i.given===0?'var(--danger)':i.given<i.qty?'var(--warn)':'var(--success)'}">${i.given===0?'❌ غير متوفر':i.given<i.qty?`⚠️ جزئي: ${i.given} ${fsEsc(i.unit||'')}`:'✅ تم تجهيزه'}</td>`:''}</tr>`).join('')}
   </tbody></table></div>`;
 }
 function fsHead(r,title){
   const c=FS_C[r.status]||'var(--warn)';
   return `<div class="req-header"><div>
       <div class="req-title">${r.urgent?'🚨 عاجل — ':''}${title}</div>
-      <div class="req-meta">${fsTime(r.createdAt)} | ${r.items?.length||0} صنف</div>
+      ${r.type==='discharge'?`<div style="font-size:13px;font-weight:700;margin:3px 0">🏠 أدوية خروج — ملف رقم: <span dir="ltr">${fsEsc(r.patientFile)}</span></div>`:''}
+      <div class="req-meta">${fsTime(r.createdAt)}${r.items?.length?` | ${r.items.length} صنف`:''}</div>
       ${r.note?`<div class="req-meta">📝 ${fsEsc(r.note)}</div>`:''}
       ${r.pharmNote?`<div class="req-wh-note">🏥 رد الصيدلية: ${fsEsc(r.pharmNote)}</div>`:''}
-      ${r.handledBy?`<div class="req-meta">👤 ${fsEsc(r.handledBy)}</div>`:''}
+      ${r.handledBy?`<div class="req-meta">👤 الصيدلي: ${fsEsc(r.handledBy)}</div>`:''}
     </div><span class="badge" style="background:color-mix(in srgb,${c} 12%,transparent);color:${c};white-space:nowrap">${FS_L[r.status]||fsEsc(r.status)}</span></div>`;
 }
-
+function fsBadge(tab,label,n){
+  const b=document.querySelector(`.tab-btn[data-tab="${tab}"]`);
+  if(b) b.textContent=label+(n?` (${n})`:'');
+}
 function loadMyFs(){
   if(!fbDb||!CU||fsUnsubMine) return;
   const wrap=document.getElementById('my-fs');
   fsUnsubMine=fbDb.collection(FS_COL).where('fromUid','==',CU.uid).onSnapshot(snap=>{
-    if(snap.empty){wrap.innerHTML='<div class="empty"><div class="icon">📋</div><p>لا توجد طلبات</p></div>';return;}
-    wrap.innerHTML=fsSort(snap.docs).map(r=>`<div class="req-card" style="border-right:3px solid ${FS_C[r.status]||'var(--warn)'}">
-      ${fsHead(r,'طلب Floor Stock')}${fsItemsHtml(r)}
-      ${r.status==='approved'?`<div class="req-actions" style="margin-top:10px"><button class="btn-success" onclick="receiveFs('${r.id}')">📦 استلمت الطلب</button></div>`:''}
+    const list=fsSort(snap.docs),ready=list.filter(fsReady);
+    if(!fsMine){
+      if(ready.length) fsAlert(`✅ عندك ${ready.length} طلبية جاهزة للاستلام`,'nurse-req');
+    }else list.forEach(r=>{
+      if(!(r.id in fsMine)||fsMine[r.id]===r.status) return;
+      const what=r.type==='discharge'?'طلب أدوية الخروج':'طلبك';
+      if(r.status==='preparing') fsAlert(`🔄 جاري تجهيز ${what}`,'nurse-req');
+      if(fsReady(r)){
+        const no=(r.items||[]).filter(i=>i.given===0).length;
+        fsAlert(`✅ ${what} جاهز للاستلام${no?` — ${no} صنف غير متوفر`:''}`,'nurse-req');
+      }
+      if(r.status==='rejected') fsAlert(`❌ رفضت الصيدلية ${what}: ${r.pharmNote||''}`,'nurse-req');
+    });
+    fsMine=Object.fromEntries(list.map(r=>[r.id,r.status]));
+    fsBadge('nurse-req','💊 طلب أدوية من الصيدلية',ready.length);
+    if(!list.length){wrap.innerHTML='<div class="empty"><div class="icon">📋</div><p>لا توجد طلبات</p></div>';return;}
+    wrap.innerHTML=list.map(r=>`<div class="req-card" style="border-right:3px solid ${FS_C[r.status]||'var(--warn)'}">
+      ${fsHead(r,r.type==='discharge'?'أدوية خروج':'طلب أدوية للقسم')}${fsItemsHtml(r)}
+      ${fsReady(r)?`<div class="req-actions" style="margin-top:10px"><button class="btn-success" onclick="receiveFs('${r.id}')">📦 استلمت الطلب</button></div>`:''}
     </div>`).join('');
   },()=>{wrap.innerHTML='<div class="empty"><p>تعذر تحميل الطلبات</p></div>';});
 }
 
+// ── شاشة الصيدلية ──
 function setFsF(f,btn){
   fsF=f;
-  document.querySelectorAll('#tab-floor-in .fbtn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('#tab-floor-in .filter-bar .fbtn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active'); renderFsInbox();
 }
 function watchFsInbox(){
@@ -2970,38 +3779,46 @@ function watchFsInbox(){
   fsUnsubIn=fbDb.collection(FS_COL).onSnapshot(snap=>{
     fsDocs=fsSort(snap.docs);
     const pend=fsDocs.filter(r=>r.status==='pending');
-    const fresh=fsKnown?pend.filter(r=>!fsKnown.has(r.id)):[];
-    if(fresh.length) showMsg(`${fresh[0].urgent?'🚨':'🩺'} طلب جديد من ${fresh[0].fromDept||fresh[0].fromName}`);
+    if(!fsKnown){ if(pend.length) fsAlert(`🩺 عندك ${pend.length} طلب جديد من التمريض`,'floor-in'); }
+    else pend.filter(r=>!fsKnown.has(r.id)).forEach(r=>fsAlert(`${r.urgent?'🚨 عاجل: ':'🔔 '}${r.type==='discharge'?'طلب أدوية خروج':'طلب أدوية'} من ${r.fromDept||r.fromName}`,'floor-in'));
     fsKnown=new Set(fsDocs.map(r=>r.id));
-    const tab=document.querySelector('.tab-btn[data-tab="floor-in"]');
-    if(tab) tab.textContent='🩺 طلبات التمريض'+(pend.length?` (${pend.length})`:'');
+    fsBadge('floor-in','🩺 طلبات التمريض',pend.length);
     renderFsInbox();
   },()=>showMsg('❌ تعذر تحميل طلبات التمريض'));
+}
+function fsToggle(id,i){
+  const on=document.getElementById(`fa-${id}-${i}`).checked;
+  document.getElementById(`fq-${id}-${i}`).disabled=!on;
+  document.getElementById(`fx-${id}-${i}`).textContent=on?'متوفر':'غير متوفر';
 }
 function renderFsInbox(){
   const wrap=document.getElementById('fs-inbox');
   // نحفظ اللي كتبه الصيدلي قبل ما نعيد رسم القائمة
   const keep={};
-  wrap.querySelectorAll('input').forEach(i=>keep[i.id]=i.value);
+  wrap.querySelectorAll('input').forEach(i=>keep[i.id]=i.type==='checkbox'?i.checked:i.value);
   const focus=document.activeElement?.id;
-  let list=fsF==='all'?fsDocs:fsDocs.filter(r=>r.status===fsF);
-  const rank=r=>r.status!=='pending'?2:r.urgent?0:1;
+  let list=fsF==='all'?fsDocs:fsF==='discharge'?fsDocs.filter(r=>r.type==='discharge'):fsDocs.filter(r=>r.status===fsF||(fsF==='ready'&&fsReady(r)));
+  const rank=r=>r.status==='pending'?(r.urgent?0:1):r.status==='preparing'?2:3;
   list=[...list].sort((a,b)=>rank(a)-rank(b));
   if(!list.length){wrap.innerHTML='<div class="empty"><div class="icon">🩺</div><p>لا توجد طلبات</p></div>';return;}
   const inp='background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:7px 10px;color:var(--text);font-family:Cairo,sans-serif;font-size:12px;outline:none;';
-  wrap.innerHTML=list.map(r=>`<div class="req-card" style="border-right:3px solid ${r.urgent&&r.status==='pending'?'var(--danger)':FS_C[r.status]||'var(--warn)'}">
-    ${fsHead(r,`${fsEsc(r.fromDept||'قسم غير محدد')} — ${fsEsc(r.fromName)}`)}
-    ${r.status!=='pending'?fsItemsHtml(r):`
-      <div style="font-size:11px;color:var(--text-muted);margin:6px 0">حدد الكمية المصروفة (0 = غير متوفر)</div>
-      ${(r.items||[]).map((it,i)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-        <span style="flex:1;font-size:13px;font-weight:600">${fsEsc(it.drug)}${fsCat(it.cat)}</span>
-        <span style="font-size:11px;color:var(--text-muted);white-space:nowrap">${it.stock!==null&&it.stock!==undefined?`المتبقي ${it.stock} • `:''}طُلب ${it.qty}</span>
-        <input type="number" min="0" value="${it.qty}" id="fq-${r.id}-${i}" aria-label="الكمية المصروفة" style="width:70px;${inp}"></div>`).join('')}
-      <input type="text" id="fn-${r.id}" placeholder="ملاحظة للتمريض (سبب الرفض أو النقص)..." style="width:100%;margin:8px 0;${inp}">
-      <div class="req-actions"><button class="btn-success" onclick="handleFs('${r.id}',true)">✅ تم التجهيز</button>
-      <button class="btn-danger" onclick="handleFs('${r.id}',false)">❌ رفض</button></div>`}
-  </div>`).join('');
-  Object.entries(keep).forEach(([id,v])=>{const el=document.getElementById(id);if(el)el.value=v;});
+  const note=r=>`<input type="text" id="fn-${r.id}" placeholder="ملاحظة للتمريض (مطلوبة عند الرفض)..." style="width:100%;margin:8px 0;${inp}">`;
+  const no=r=>`<button class="btn-danger" onclick="rejectFs('${r.id}')">❌ رفض</button>`;
+  wrap.innerHTML=list.map(r=>{
+    let body=fsItemsHtml(r);
+    if(r.status==='pending') body+=`${note(r)}<div class="req-actions"><button class="btn-success" onclick="startFs('${r.id}')">🔄 بدء التجهيز</button>${no(r)}</div>`;
+    if(r.status==='preparing') body=`${r.items?.length?`<div class="req-meta" style="margin:8px 0">شيل العلامة عن الدواء غير المتوفر، وعدّل الكمية إذا التجهيز جزئي</div>${r.items.map((it,i)=>`<div class="fs-prep">
+        <div class="fs-prep-n"><b dir="auto">${fsEsc(it.drug)}${fsCat(it.cat)}</b> <span>${fsEsc(it.form||'')} — طُلب ${fsQty(it)}</span></div>
+        <label><input type="checkbox" checked id="fa-${r.id}-${i}" onchange="fsToggle('${r.id}',${i})"> <span id="fx-${r.id}-${i}">متوفر</span></label>
+        <input type="number" min="1" value="${it.qty}" id="fq-${r.id}-${i}" aria-label="الكمية المجهزة" style="width:64px;${inp}"></div>`).join('')}`:fsItemsHtml(r)}
+      ${note(r)}<div class="req-actions"><button class="btn-success" onclick="finishFs('${r.id}')">✅ الطلبية جاهزة</button>${no(r)}</div>`;
+    return `<div class="req-card" style="border-right:3px solid ${r.urgent&&r.status==='pending'?'var(--danger)':FS_C[r.status]||'var(--warn)'}">
+      ${fsHead(r,`${fsEsc(r.fromDept||'قسم غير محدد')} — ${fsEsc(r.fromName)}`)}${body}</div>`;
+  }).join('');
+  Object.entries(keep).forEach(([id,v])=>{
+    const el=document.getElementById(id); if(!el) return;
+    if(el.type==='checkbox'){el.checked=v;el.onchange();}else el.value=v;
+  });
   if(focus&&focus in keep) document.getElementById(focus)?.focus();
 }
 
@@ -3010,33 +3827,46 @@ async function fsMove(id,from,data){
   const ref=fbDb.collection(FS_COL).doc(id);
   await fbDb.runTransaction(async tx=>{
     const cur=await tx.get(ref);
-    if(cur.data()?.status!==from) throw new Error('stale');
+    if(!from.includes(cur.data()?.status)) throw new Error('stale');
     tx.update(ref,data);
   });
 }
 function fsFail(e){showMsg(e.message==='stale'?'⚠️ الطلب تمت معالجته من شخص ثاني':'❌ ما انحفظ، حاول مرة ثانية');}
+function fsNow(){return firebase.firestore.FieldValue.serverTimestamp();}
+function fsNote(id){return document.getElementById('fn-'+id)?.value.trim()||'';}
+function fsWho(id){const r=fsDocs.find(x=>x.id===id)||{};return r.fromDept||r.fromName||'';}
 
-async function handleFs(id,ok){
-  const r=fsDocs.find(x=>x.id===id); if(!r) return;
-  const note=document.getElementById('fn-'+id)?.value.trim()||'';
-  const data={status:ok?'approved':'rejected',pharmNote:note,handledBy:CUD.name||'',handledAt:firebase.firestore.FieldValue.serverTimestamp()};
-  if(ok){
-    const given=r.items.map((_,i)=>document.getElementById(`fq-${id}-${i}`).value);
-    if(given.some(v=>v===''||!Number.isInteger(+v)||+v<0)){showMsg('⚠️ راجع الكميات المصروفة');return;}
-    if(given.every(v=>+v===0)){showMsg('⚠️ كل الكميات صفر، استخدم الرفض');return;}
-    data.items=r.items.map((it,i)=>({...it,given:+given[i]}));
-  }else if(!note){showMsg('⚠️ اكتب سبب الرفض للتمريض');return;}
+async function startFs(id){
   try{
-    await fsMove(id,'pending',data);
-    showMsg(ok?'✅ تم التجهيز وتبلّغ التمريض':'تم الرفض');
-    logActivity(ok?'✅ تجهيز Floor Stock':'❌ رفض Floor Stock',`${r.fromDept||r.fromName}${note?' — '+note:''}`);
+    await fsMove(id,['pending'],{status:'preparing',pharmNote:fsNote(id),handledBy:CUD.name||'',handledAt:fsNow()});
+    showMsg('🔄 تبلّغ التمريض: جاري التجهيز');
+  }catch(e){fsFail(e);}
+}
+async function finishFs(id){
+  const r=fsDocs.find(x=>x.id===id); if(!r) return;
+  const items=(r.items||[]).map((it,i)=>({...it,given:document.getElementById(`fa-${id}-${i}`).checked?+document.getElementById(`fq-${id}-${i}`).value:0}));
+  if(items.some((it,i)=>document.getElementById(`fa-${id}-${i}`).checked&&(!Number.isInteger(it.given)||it.given<1))){showMsg('⚠️ راجع الكميات المجهزة');return;}
+  if(items.length&&items.every(i=>i.given===0)){showMsg('⚠️ كل الأدوية غير متوفرة، اكتب ملاحظة واستخدم الرفض');return;}
+  try{
+    await fsMove(id,['preparing'],{status:'ready',items,pharmNote:fsNote(id)||r.pharmNote||'',handledBy:CUD.name||'',readyAt:fsNow()});
+    showMsg('✅ تبلّغ التمريض: الطلبية جاهزة');
+    logActivity('✅ تجهيز طلب تمريض',fsWho(id));
+  }catch(e){fsFail(e);}
+}
+async function rejectFs(id){
+  const note=fsNote(id);
+  if(!note){showMsg('⚠️ اكتب سبب الرفض للتمريض');return;}
+  try{
+    await fsMove(id,['pending','preparing'],{status:'rejected',pharmNote:note,handledBy:CUD.name||'',handledAt:fsNow()});
+    showMsg('تم الرفض');
+    logActivity('❌ رفض طلب تمريض',fsWho(id));
   }catch(e){fsFail(e);}
 }
 async function receiveFs(id){
   try{
-    await fsMove(id,'approved',{status:'delivered',receivedBy:CUD.name||'',receivedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    await fsMove(id,['ready','approved'],{status:'delivered',receivedBy:CUD.name||'',receivedAt:fsNow()});
     showMsg('📦 تم تأكيد الاستلام');
-    logActivity('📦 استلام Floor Stock',CUD.dept||CUD.name);
+    logActivity('📦 استلام طلب تمريض',CUD.dept||CUD.name);
   }catch(e){fsFail(e);}
 }
 
