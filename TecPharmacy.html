@@ -572,10 +572,14 @@ td { padding:11px 14px; font-size:13px; }
       </div>
       <div id="fs-dept" style="font-size:12px;color:var(--text-muted);margin-bottom:12px"></div>
       <div class="field" id="fs-file-wrap" style="display:none">
-        <label>رقم ملف المريض (الرقم فقط، بدون الاسم)</label>
+        <label>رقم ملف المريض</label>
         <input type="text" id="fs-file" maxlength="20" autocomplete="off" inputmode="numeric" placeholder="مثال: 123456" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
       </div>
-      <div id="fs-items-hint" style="display:none;font-size:12px;color:var(--text-muted);margin-bottom:10px">إضافة الأدوية اختيارية لطلب الخروج. إذا تركتها فاضية، الصيدلي يجهز حسب وصفة الخروج.</div>
+      <div class="field" id="fs-pname-wrap" style="display:none">
+        <label>اسم المريض</label>
+        <input type="text" id="fs-pname" maxlength="80" autocomplete="off" placeholder="الاسم كما في الملف" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
+      </div>
+      <div id="fs-drugs-wrap">
       <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;align-items:flex-end">
         <div class="field" style="flex:1 1 100%;margin:0">
           <label>اسم الدواء (الاسم العلمي)</label>
@@ -595,9 +599,10 @@ td { padding:11px 14px; font-size:13px; }
         <button class="btn-secondary" onclick="addToFs()" style="align-self:flex-end">➕ أضف</button>
       </div>
       <div id="fs-list" style="margin-bottom:12px"></div>
+      </div>
       <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:700;margin-bottom:12px">
         <input type="checkbox" id="fs-urgent"> 🚨 طلب عاجل</label>
-      <div class="field"><label>ملاحظة للصيدلية (بدون اسم المريض أو تشخيصه)</label><textarea id="fs-note" placeholder="أي تفاصيل..."></textarea></div>
+      <div class="field"><label>ملاحظة للصيدلية (اختياري)</label><textarea id="fs-note" placeholder="أي تفاصيل..."></textarea></div>
       <div style="display:flex;gap:8px">
         <button class="btn-primary" id="fs-send" onclick="submitFs()">📤 إرسال للصيدلية</button>
         <button class="btn-secondary" onclick="clearFs()" style="color:var(--danger)">🗑️ مسح</button>
@@ -3622,7 +3627,8 @@ function setFsType(t){
   document.getElementById('fs-t-ward').classList.toggle('active',t==='ward');
   document.getElementById('fs-t-dis').classList.toggle('active',t==='discharge');
   document.getElementById('fs-file-wrap').style.display=t==='discharge'?'block':'none';
-  document.getElementById('fs-items-hint').style.display=t==='discharge'?'block':'none';
+  document.getElementById('fs-pname-wrap').style.display=t==='discharge'?'block':'none';
+  document.getElementById('fs-drugs-wrap').style.display=t==='discharge'?'none':'block';
 }
 function onFsSearch(){
   fsPick=null;
@@ -3675,6 +3681,7 @@ function clearFs(){
   fsItems=[]; fsResetLine(); renderFsList();
   document.getElementById('fs-note').value='';
   document.getElementById('fs-file').value='';
+  document.getElementById('fs-pname').value='';
   document.getElementById('fs-urgent').checked=false;
 }
 function renderFsList(){
@@ -3692,23 +3699,24 @@ function renderFsList(){
 }
 async function submitFs(){
   if(!CU||!fbDb) return;
-  const file=document.getElementById('fs-file').value.trim(),dis=fsType==='discharge';
-  if(dis&&!/^[A-Za-z0-9\-\/]{2,20}$/.test(file)){showMsg('⚠️ اكتب رقم ملف المريض (أرقام فقط بدون الاسم)');return;}
-  if(document.getElementById('fs-drug').value.trim()){showMsg('⚠️ فيه دواء ما أضفته، اضغط ➕ أضف أو امسحه');return;}
+  const file=document.getElementById('fs-file').value.trim(),pname=document.getElementById('fs-pname').value.trim(),dis=fsType==='discharge';
+  if(dis&&!/^[A-Za-z0-9\-\/]{2,20}$/.test(file)){showMsg('⚠️ اكتب رقم ملف المريض صحيح');return;}
+  if(dis&&pname.length<2){showMsg('⚠️ اكتب اسم المريض');return;}
+  if(!dis&&document.getElementById('fs-drug').value.trim()){showMsg('⚠️ فيه دواء ما أضفته، اضغط ➕ أضف أو امسحه');return;}
   if(!dis&&!fsItems.length){showMsg('⚠️ أضف أدوية للقائمة');return;}
-  const btn=document.getElementById('fs-send'),n=fsItems.length;
+  const btn=document.getElementById('fs-send'),n=dis?0:fsItems.length;
   btn.disabled=true;
   try{
     const data={
       type:fsType,
-      items:fsItems.map(({drug,form,cat,qty,unit})=>({drug,form,cat,qty,unit})),
+      items:(dis?[]:fsItems).map(({drug,form,cat,qty,unit})=>({drug,form,cat,qty,unit})),
       note:document.getElementById('fs-note').value.trim(),
       urgent:document.getElementById('fs-urgent').checked,
       status:'pending',
       fromUid:CU.uid,fromName:CUD.name||'',fromDept:CUD.dept||'',
       createdAt:firebase.firestore.FieldValue.serverTimestamp()
     };
-    if(dis) data.patientFile=file;
+    if(dis){data.patientFile=file;data.patientName=pname;}
     await fbDb.collection(FS_COL).add(data);
     clearFs();
     showMsg('✅ وصل الطلب للصيدلية');
@@ -3730,7 +3738,7 @@ function fsHead(r,title){
   const c=FS_C[r.status]||'var(--warn)';
   return `<div class="req-header"><div>
       <div class="req-title">${r.urgent?'🚨 عاجل — ':''}${title}</div>
-      ${r.type==='discharge'?`<div style="font-size:13px;font-weight:700;margin:3px 0">🏠 أدوية خروج — ملف رقم: <span dir="ltr">${fsEsc(r.patientFile)}</span></div>`:''}
+      ${r.type==='discharge'?`<div style="font-size:13px;font-weight:700;margin:3px 0">🏠 أدوية خروج — ملف رقم: <span dir="ltr">${fsEsc(r.patientFile)}</span>${r.patientName?`<br>👤 المريض: ${fsEsc(r.patientName)}`:''}</div>`:''}
       <div class="req-meta">${fsTime(r.createdAt)}${r.items?.length?` | ${r.items.length} صنف`:''}</div>
       ${r.note?`<div class="req-meta">📝 ${fsEsc(r.note)}</div>`:''}
       ${r.pharmNote?`<div class="req-wh-note">🏥 رد الصيدلية: ${fsEsc(r.pharmNote)}</div>`:''}
