@@ -286,6 +286,10 @@ td { padding:11px 14px; font-size:13px; }
 .search-inp:focus { border-color:var(--accent); }
 .search-inp::placeholder { color:var(--text-muted); }
 
+.fs-table { overflow-x:auto; }
+.fs-table table { width:100%; min-width:0; font-size:12px; }
+.fs-table th,.fs-table td { padding:7px 5px; overflow-wrap:anywhere; }
+.fs-table th { white-space:nowrap; }
 @media(max-width:700px) {
   .stats-grid { grid-template-columns:repeat(2,1fr); }
   .form-2,.form-3,.form-4 { grid-template-columns:1fr; }
@@ -549,6 +553,56 @@ td { padding:11px 14px; font-size:13px; }
     </div>
   </div>
 
+  <!-- TAB: NURSING FLOOR STOCK REQUEST -->
+  <div class="tab-content" id="tab-nurse-req">
+    <div class="card">
+      <div class="card-title">🩺 طلب Floor Stock من الصيدلية</div>
+      <div id="fs-dept" style="font-size:12px;color:var(--text-muted);margin-bottom:12px"></div>
+      <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;align-items:flex-end">
+        <div class="field" style="flex:2;min-width:180px;margin:0">
+          <label>اسم الدواء</label>
+          <div style="position:relative">
+            <input type="text" id="fs-drug" placeholder="🔍 ابحث عن دواء..." autocomplete="off" oninput="onFsSearch()" onfocus="onFsSearch()" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
+            <div class="drug-sug" id="fs-sug"></div>
+          </div>
+        </div>
+        <div class="field" style="width:110px;margin:0">
+          <label>المتبقي بالقسم</label>
+          <input type="number" id="fs-stock" onfocus="document.getElementById('fs-sug').style.display='none'" min="0" placeholder="اختياري" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
+        </div>
+        <div class="field" style="width:110px;margin:0">
+          <label>الكمية المطلوبة</label>
+          <input type="number" id="fs-qty" onfocus="document.getElementById('fs-sug').style.display='none'" min="1" placeholder="0" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
+        </div>
+        <button class="btn-secondary" onclick="addToFs()" style="align-self:flex-end">➕ أضف</button>
+      </div>
+      <div id="fs-list" style="margin-bottom:12px"></div>
+      <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:700;margin-bottom:12px">
+        <input type="checkbox" id="fs-urgent"> 🚨 طلب عاجل</label>
+      <div class="field"><label>ملاحظة للصيدلية (بدون بيانات مرضى)</label><textarea id="fs-note" placeholder="أي تفاصيل..."></textarea></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn-primary" id="fs-send" onclick="submitFs()">📤 إرسال للصيدلية</button>
+        <button class="btn-secondary" onclick="clearFs()" style="color:var(--danger)">🗑️ مسح</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">📋 طلباتي السابقة</div>
+      <div id="my-fs"><div class="empty"><div class="icon">📋</div><p>لا توجد طلبات</p></div></div>
+    </div>
+  </div>
+
+  <!-- TAB: FLOOR STOCK INBOX (PHARMACY) -->
+  <div class="tab-content" id="tab-floor-in">
+    <div class="filter-bar">
+      <button class="fbtn active" onclick="setFsF('all',this)">الكل</button>
+      <button class="fbtn" onclick="setFsF('pending',this)">⏳ جديدة</button>
+      <button class="fbtn" onclick="setFsF('approved',this)">✅ تم التجهيز</button>
+      <button class="fbtn" onclick="setFsF('delivered',this)">📦 مُستلَم</button>
+      <button class="fbtn" onclick="setFsF('rejected',this)">❌ مرفوض</button>
+    </div>
+    <div id="fs-inbox"><div class="empty"><div class="icon">🩺</div><p>لا توجد طلبات</p></div></div>
+  </div>
+
   <!-- TAB: WAREHOUSE REQUESTS -->
   <div class="tab-content" id="tab-wh-reqs">
     <div class="filter-bar">
@@ -704,9 +758,10 @@ td { padding:11px 14px; font-size:13px; }
         <option value="pharmacy-out">مشرف صيدلية خارجية</option>
         <option value="warehouse">موظف مستودع</option>
         <option value="custodian">أمين عهدة</option>
+        <option value="nurse">تمريض</option>
       </select>
     </div>
-    <div class="field"><label>القسم</label><input type="text" id="um-dept" placeholder="مثال: صيدلية الطوارئ" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;"></div>
+    <div class="field"><label>القسم</label><input type="text" id="um-dept" placeholder="مثال: صيدلية الطوارئ أو تنويم الباطنية" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;"></div>
     <!-- Permissions -->
     <div style="font-size:12px;color:var(--accent);font-weight:700;margin-bottom:10px;margin-top:4px">🔑 الميزات الإضافية</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px">
@@ -1315,7 +1370,7 @@ const FB_CONFIG={
   appId:'1:880532245730:web:82f0b388cab7fba4ed62bb'
 };
 
-let fbApp,fbAuth,fbDb,CU=null,CUD=null;
+let fbApp,fbAuth,fbDb,CU=null,CUD=null,loginBlock='';
 let drugs=[],invF='all',whF='all',whInvF='all',reqItems=[];
 
 window.addEventListener('load',function(){
@@ -1331,20 +1386,26 @@ window.addEventListener('load',function(){
 
   fbAuth.onAuthStateChanged(async user=>{
     if(user){
-      CU=user;
+      // الدخول فقط لمن له سجل في tp_users. لا تُعطى أي صلاحية تلقائيًا
+      let data=null,why='';
       try{
         const snap=await fbDb.collection('tp_users').where('uid','==',user.uid).get();
-        if(!snap.empty) CUD=snap.docs[0].data();
-        else{
-          CUD={name:'Admin',role:'admin',uid:user.uid,email:user.email,empId:'admin'};
-          await fbDb.collection('tp_users').doc(user.uid).set(CUD);
-        }
-      }catch(e){
-        CUD={name:'Admin',role:'admin',uid:user.uid,email:user.email};
+        if(!snap.empty) data=snap.docs[0].data();
+        else why=snap.metadata?.fromCache?'net':'none';
+      }catch(e){ why=e.code==='permission-denied'?'none':'net'; }
+      if(!data){
+        loginBlock=why==='none'?'هذا الحساب غير مفعّل، راجع مدير النظام':'تعذر الاتصال، تأكد من الإنترنت وحاول مرة ثانية';
+        fbAuth.signOut();
+        return;
       }
+      CU=user; CUD=data;
       onLogin();
     }else{
       CU=null; CUD=null; onLogout();
+      if(loginBlock){
+        const err=document.getElementById('login-err');
+        err.textContent=loginBlock; err.style.display='block'; loginBlock='';
+      }
     }
   });
 
@@ -1378,16 +1439,18 @@ function doLogout(){
 function onLogin(){
   document.getElementById('login-screen').style.display='none';
   document.getElementById('app').style.display='block';
-  const roles={admin:'👑 أدمن','pharmacy-in':'🏥 صيدلية داخلية','pharmacy-out':'🏪 صيدلية خارجية',warehouse:'🏭 مستودع',custodian:'🔑 أمين عهدة'};
+  const roles={admin:'👑 أدمن','pharmacy-in':'🏥 صيدلية داخلية','pharmacy-out':'🏪 صيدلية خارجية',warehouse:'🏭 مستودع',custodian:'🔑 أمين عهدة',nurse:'🩺 تمريض'};
   document.getElementById('app-sub').textContent=(CUD.name||'')+' — '+(CUD.dept||'');
   document.getElementById('role-badge').textContent=roles[CUD.role]||CUD.role;
   buildTabs();
+  if(['admin','pharmacy-in'].includes(CUD.role)) watchFsInbox();
   loadDrugsFromFirebase().then(()=>{
     renderInv(); updateDispSel();
   });
 }
 
 function onLogout(){
+  stopFs();
   document.getElementById('app').style.display='none';
   document.getElementById('login-screen').style.display='flex';
   document.getElementById('l-empid').value='';
@@ -1410,6 +1473,8 @@ function buildTabs(){
     {id:'dispense',   label:'🔄 حركة الصرف',      roles:['admin','custodian'], perm:null},
     {id:'pharm-req',  label:'📦 طلب من المستودع',   roles:['pharmacy-in','pharmacy-out']},
     {id:'cust-req',   label:'🔑 طلب من أمين العهدة', roles:['pharmacy-in','pharmacy-out'], perm:'custReq'},
+    {id:'nurse-req',  label:'🩺 طلب Floor Stock',   roles:['nurse']},
+    {id:'floor-in',   label:'🩺 طلبات التمريض',     roles:['admin','pharmacy-in']},
     {id:'wh-reqs',    label:'📦 الطلبات الواردة', roles:['admin','warehouse']},
     {id:'wh-inv',     label:'💊 أدوية المستودع',  roles:['warehouse']},
     // Extra tabs from permissions (for non-admin roles)
@@ -1437,6 +1502,7 @@ function buildTabs(){
     const btn=document.createElement('button');
     btn.className='tab-btn'+(first?' active':'');
     btn.textContent=t.label;
+    btn.dataset.tab=t.id;
     btn.onclick=()=>{
       document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
       btn.classList.add('active');
@@ -1486,6 +1552,8 @@ function onTabSwitch(id){
   if(id==='dashboard')  loadDashboard();
   if(id==='dose-calc')  {document.getElementById('dc-result').style.display='none';document.getElementById('dc-empty').style.display='block';}
   if(id==='drug-inter') {document.getElementById('di-result').innerHTML='';}
+  if(id==='nurse-req')  {renderFsList();loadMyFs();}
+  if(id==='floor-in')   renderFsInbox();
   if(id==='wh-reqs')    loadWhReqs();
   if(id==='cust-req')   loadMyCReqs();
   if(id==='wh-inv')     renderWhInv();
@@ -1557,6 +1625,7 @@ document.addEventListener('click',e=>{
   }
   if(!e.target.closest('#inp-name')&&!e.target.closest('#drug-sug')) document.getElementById('drug-sug').style.display='none';
   if(!e.target.closest('#preq-drug')&&!e.target.closest('#req-sug')){const s=document.getElementById('req-sug');if(s)s.style.display='none';}
+  if(!e.target.closest('#fs-drug')&&!e.target.closest('#fs-sug')){const s=document.getElementById('fs-sug');if(s)s.style.display='none';}
   if(!e.target.closest('#creq-drug')&&!e.target.closest('#creq-sug')){const s=document.getElementById('creq-sug');if(s)s.style.display='none';}
 });
 
@@ -2134,6 +2203,7 @@ async function addUser(){
   const err=document.getElementById('um-err');
   err.style.display='none';
   if(!name||!empId||!pass){err.textContent='يرجى تعبئة كل الحقول';err.style.display='block';return;}
+  if(role==='nurse'&&!dept){err.textContent='اكتب اسم القسم لحساب التمريض، عشان يظهر للصيدلية';err.style.display='block';return;}
   const email=empId+'@pharma.inv';
   const perms={
     dispense:  document.getElementById('p-dispense').checked,
@@ -2182,7 +2252,7 @@ window.togglePerm = async function(docId, permKey, value){
 async function loadUsers(){
   if(!fbDb) return;
   const snap=await fbDb.collection('tp_users').get().catch(()=>({docs:[]}));
-  const roles={admin:'👑 أدمن','pharmacy-in':'🏥 داخلية','pharmacy-out':'🏪 خارجية',warehouse:'🏭 مستودع',custodian:'🔑 أمين عهدة'};
+  const roles={admin:'👑 أدمن','pharmacy-in':'🏥 داخلية','pharmacy-out':'🏪 خارجية',warehouse:'🏭 مستودع',custodian:'🔑 أمين عهدة',nurse:'🩺 تمريض'};
   const wrap=document.getElementById('users-list');
   if(!wrap) return;
   if(snap.docs.length===0){wrap.innerHTML='<div class="empty"><div class="icon">👥</div><p>لا يوجد مستخدمون</p></div>';return;}
@@ -2222,7 +2292,7 @@ async function loadUsers(){
           ${!isSelf?`<button class="btn-secondary" style="padding:4px 10px;font-size:11px;margin-left:4px" onclick="openEditUser('${u.uid}','${u.name}','${docId}')">✏️</button>
           <button class="btn-danger" style="padding:4px 10px" onclick="deleteUser('${u.uid}','${u.name}')">حذف</button>`:''}
         </div>
-        ${!isSelf?`<div style="margin-top:10px">
+        ${!isSelf&&u.role!=='nurse'?`<div style="margin-top:10px">
           <div style="font-size:11px;color:var(--accent);font-weight:700;margin-bottom:6px">🔑 الصلاحيات — اضغط لتفعيل أو إلغاء</div>
           <div style="display:flex;flex-wrap:wrap;gap:4px">${permToggles}</div>
         </div>`:''}
@@ -2756,6 +2826,218 @@ window.confirmWhRestore = async function(){
   renderInv();
   renderWhInv();
   updateDispSel();
+}
+
+
+// ═══ NURSING FLOOR STOCK ═══
+// tp_floor_requests: pending → approved | rejected ، ثم approved → delivered بتأكيد التمريض
+const FS_COL='tp_floor_requests';
+const FS_L={pending:'⏳ بانتظار الصيدلية',approved:'✅ تم التجهيز',rejected:'❌ مرفوض',delivered:'📦 تم الاستلام'};
+const FS_C={pending:'var(--warn)',approved:'var(--success)',rejected:'var(--danger)',delivered:'var(--accent2)'};
+let fsItems=[],fsF='all',fsDocs=[],fsKnown=null,fsUnsubMine=null,fsUnsubIn=null,fsPick=null,fsMatches=[];
+
+function fsEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function fsCat(c){return c==='narcotic'?' 🔴':c==='psycho'?' 🟣':'';}
+function fsTime(t){return t?new Date(t.seconds*1000).toLocaleString('ar-SA'):'';}
+function fsSort(docs){return docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||9e9)-(a.createdAt?.seconds||9e9));}
+
+function stopFs(){
+  if(fsUnsubMine) fsUnsubMine();
+  if(fsUnsubIn) fsUnsubIn();
+  fsUnsubMine=fsUnsubIn=null; fsDocs=[]; fsKnown=null; fsItems=[]; fsPick=null; fsF='all';
+  document.getElementById('fs-inbox').innerHTML='';
+  document.getElementById('my-fs').innerHTML='';
+}
+
+function onFsSearch(){
+  const q=document.getElementById('fs-drug').value.trim().toLowerCase();
+  const sug=document.getElementById('fs-sug');
+  const seen=new Set();
+  // كل دواء يظهر مرة وحدة حتى لو له أكثر من تاريخ انتهاء
+  fsMatches=drugs.filter(d=>{
+    const n=(d.name||'').trim(),k=n.toLowerCase();
+    if(!n||seen.has(k)||(q&&!k.includes(q))) return false;
+    seen.add(k); return true;
+  }).slice(0,10);
+  if(!fsMatches.length){sug.style.display='none';return;}
+  sug.innerHTML=fsMatches.map((d,i)=>`<div class="drug-sug-item" onclick="selFsDrug(${i})">
+    <div style="font-weight:700;font-size:13px">${fsEsc(d.name)}${fsCat(d.cat||d.category)}</div>
+    <div style="font-size:11px;color:var(--text-muted)">${fsEsc(d.type||'')}</div></div>`).join('');
+  sug.style.display='block';
+}
+function selFsDrug(i){
+  fsPick=fsMatches[i];
+  document.getElementById('fs-drug').value=fsPick.name;
+  document.getElementById('fs-sug').style.display='none';
+  document.getElementById('fs-qty').focus();
+}
+
+function addToFs(){
+  const drug=document.getElementById('fs-drug').value.trim();
+  const qty=+document.getElementById('fs-qty').value;
+  const st=document.getElementById('fs-stock').value;
+  if(!drug){showMsg('⚠️ أدخل اسم الدواء');return;}
+  if(!Number.isInteger(qty)||qty<=0){showMsg('⚠️ أدخل كمية صحيحة');return;}
+  if(st!==''&&+st<0){showMsg('⚠️ المتبقي ما يكون بالسالب');return;}
+  if(fsItems.some(i=>i.drug.toLowerCase()===drug.toLowerCase())){showMsg('⚠️ الدواء مضاف من قبل');return;}
+  const m=(fsPick&&fsPick.name===drug)?fsPick:drugs.find(d=>(d.name||'').trim().toLowerCase()===drug.toLowerCase());
+  fsItems.push({drug,qty,stock:st===''?null:+st,cat:m?(m.cat||m.category||'regular'):'',id:Date.now()});
+  ['fs-drug','fs-qty','fs-stock'].forEach(x=>document.getElementById(x).value='');
+  document.getElementById('fs-sug').style.display='none';
+  fsPick=null; renderFsList();
+  document.getElementById('fs-drug').focus();
+}
+function removeFsItem(id){fsItems=fsItems.filter(i=>i.id!==id);renderFsList();}
+function clearFs(){
+  fsItems=[];renderFsList();
+  document.getElementById('fs-note').value='';
+  document.getElementById('fs-urgent').checked=false;
+}
+function renderFsList(){
+  document.getElementById('fs-dept').textContent='القسم: '+(CUD?.dept||'غير محدد')+' — الطالب: '+(CUD?.name||'');
+  const wrap=document.getElementById('fs-list');
+  if(!fsItems.length){wrap.innerHTML='<div style="font-size:13px;color:var(--text-muted);padding:8px">لم تضف أي أدوية بعد</div>';return;}
+  wrap.innerHTML=fsItems.map(i=>`
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--surface2);border-radius:10px;margin-bottom:6px">
+      <span style="font-weight:600;font-size:13px">${fsEsc(i.drug)}${fsCat(i.cat)}</span>
+      <div style="display:flex;align-items:center;gap:10px;white-space:nowrap">
+        ${i.stock!==null?`<span style="font-size:11px;color:var(--text-muted)">المتبقي ${i.stock}</span>`:''}
+        <span style="background:#0099ff15;color:var(--accent2);padding:3px 10px;border-radius:20px;font-weight:700;font-size:12px">📦 ${i.qty}</span>
+        <button onclick="removeFsItem(${i.id})" aria-label="حذف" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:16px;line-height:1">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+async function submitFs(){
+  if(!CU||!fbDb) return;
+  if(!fsItems.length){showMsg('⚠️ أضف أدوية للقائمة');return;}
+  const btn=document.getElementById('fs-send');
+  const n=fsItems.length;
+  btn.disabled=true;
+  try{
+    await fbDb.collection(FS_COL).add({
+      items:fsItems.map(({drug,qty,stock,cat})=>({drug,qty,stock,cat})),
+      note:document.getElementById('fs-note').value.trim(),
+      urgent:document.getElementById('fs-urgent').checked,
+      status:'pending',
+      fromUid:CU.uid,fromName:CUD.name||'',fromDept:CUD.dept||'',
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    clearFs();
+    showMsg('✅ وصل الطلب للصيدلية');
+    logActivity('🩺 طلب Floor Stock',`${n} صنف — ${CUD.dept||CUD.name}`);
+  }catch(e){ showMsg('❌ ما انرسل الطلب، حاول مرة ثانية'); }
+  btn.disabled=false;
+}
+
+function fsItemsHtml(r){
+  const done=r.status==='approved'||r.status==='delivered';
+  return `<div class="fs-table"><table><thead><tr><th>الدواء</th><th>المتبقي</th><th>المطلوب</th>${done?'<th>المصروف</th>':''}</tr></thead><tbody>
+    ${(r.items||[]).map(i=>`<tr><td style="font-weight:700">${fsEsc(i.drug)}${fsCat(i.cat)}</td><td>${i.stock??'—'}</td><td>${i.qty}</td>
+    ${done?`<td style="font-weight:700;color:${i.given<i.qty?'var(--warn)':'var(--success)'}">${i.given===0?'غير متوفر':i.given}</td>`:''}</tr>`).join('')}
+  </tbody></table></div>`;
+}
+function fsHead(r,title){
+  const c=FS_C[r.status]||'var(--warn)';
+  return `<div class="req-header"><div>
+      <div class="req-title">${r.urgent?'🚨 عاجل — ':''}${title}</div>
+      <div class="req-meta">${fsTime(r.createdAt)} | ${r.items?.length||0} صنف</div>
+      ${r.note?`<div class="req-meta">📝 ${fsEsc(r.note)}</div>`:''}
+      ${r.pharmNote?`<div class="req-wh-note">🏥 رد الصيدلية: ${fsEsc(r.pharmNote)}</div>`:''}
+      ${r.handledBy?`<div class="req-meta">👤 ${fsEsc(r.handledBy)}</div>`:''}
+    </div><span class="badge" style="background:color-mix(in srgb,${c} 12%,transparent);color:${c};white-space:nowrap">${FS_L[r.status]||fsEsc(r.status)}</span></div>`;
+}
+
+function loadMyFs(){
+  if(!fbDb||!CU||fsUnsubMine) return;
+  const wrap=document.getElementById('my-fs');
+  fsUnsubMine=fbDb.collection(FS_COL).where('fromUid','==',CU.uid).onSnapshot(snap=>{
+    if(snap.empty){wrap.innerHTML='<div class="empty"><div class="icon">📋</div><p>لا توجد طلبات</p></div>';return;}
+    wrap.innerHTML=fsSort(snap.docs).map(r=>`<div class="req-card" style="border-right:3px solid ${FS_C[r.status]||'var(--warn)'}">
+      ${fsHead(r,'طلب Floor Stock')}${fsItemsHtml(r)}
+      ${r.status==='approved'?`<div class="req-actions" style="margin-top:10px"><button class="btn-success" onclick="receiveFs('${r.id}')">📦 استلمت الطلب</button></div>`:''}
+    </div>`).join('');
+  },()=>{wrap.innerHTML='<div class="empty"><p>تعذر تحميل الطلبات</p></div>';});
+}
+
+function setFsF(f,btn){
+  fsF=f;
+  document.querySelectorAll('#tab-floor-in .fbtn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active'); renderFsInbox();
+}
+function watchFsInbox(){
+  if(!fbDb||fsUnsubIn) return;
+  fsUnsubIn=fbDb.collection(FS_COL).onSnapshot(snap=>{
+    fsDocs=fsSort(snap.docs);
+    const pend=fsDocs.filter(r=>r.status==='pending');
+    const fresh=fsKnown?pend.filter(r=>!fsKnown.has(r.id)):[];
+    if(fresh.length) showMsg(`${fresh[0].urgent?'🚨':'🩺'} طلب جديد من ${fresh[0].fromDept||fresh[0].fromName}`);
+    fsKnown=new Set(fsDocs.map(r=>r.id));
+    const tab=document.querySelector('.tab-btn[data-tab="floor-in"]');
+    if(tab) tab.textContent='🩺 طلبات التمريض'+(pend.length?` (${pend.length})`:'');
+    renderFsInbox();
+  },()=>showMsg('❌ تعذر تحميل طلبات التمريض'));
+}
+function renderFsInbox(){
+  const wrap=document.getElementById('fs-inbox');
+  // نحفظ اللي كتبه الصيدلي قبل ما نعيد رسم القائمة
+  const keep={};
+  wrap.querySelectorAll('input').forEach(i=>keep[i.id]=i.value);
+  const focus=document.activeElement?.id;
+  let list=fsF==='all'?fsDocs:fsDocs.filter(r=>r.status===fsF);
+  const rank=r=>r.status!=='pending'?2:r.urgent?0:1;
+  list=[...list].sort((a,b)=>rank(a)-rank(b));
+  if(!list.length){wrap.innerHTML='<div class="empty"><div class="icon">🩺</div><p>لا توجد طلبات</p></div>';return;}
+  const inp='background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:7px 10px;color:var(--text);font-family:Cairo,sans-serif;font-size:12px;outline:none;';
+  wrap.innerHTML=list.map(r=>`<div class="req-card" style="border-right:3px solid ${r.urgent&&r.status==='pending'?'var(--danger)':FS_C[r.status]||'var(--warn)'}">
+    ${fsHead(r,`${fsEsc(r.fromDept||'قسم غير محدد')} — ${fsEsc(r.fromName)}`)}
+    ${r.status!=='pending'?fsItemsHtml(r):`
+      <div style="font-size:11px;color:var(--text-muted);margin:6px 0">حدد الكمية المصروفة (0 = غير متوفر)</div>
+      ${(r.items||[]).map((it,i)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+        <span style="flex:1;font-size:13px;font-weight:600">${fsEsc(it.drug)}${fsCat(it.cat)}</span>
+        <span style="font-size:11px;color:var(--text-muted);white-space:nowrap">${it.stock!==null&&it.stock!==undefined?`المتبقي ${it.stock} • `:''}طُلب ${it.qty}</span>
+        <input type="number" min="0" value="${it.qty}" id="fq-${r.id}-${i}" aria-label="الكمية المصروفة" style="width:70px;${inp}"></div>`).join('')}
+      <input type="text" id="fn-${r.id}" placeholder="ملاحظة للتمريض (سبب الرفض أو النقص)..." style="width:100%;margin:8px 0;${inp}">
+      <div class="req-actions"><button class="btn-success" onclick="handleFs('${r.id}',true)">✅ تم التجهيز</button>
+      <button class="btn-danger" onclick="handleFs('${r.id}',false)">❌ رفض</button></div>`}
+  </div>`).join('');
+  Object.entries(keep).forEach(([id,v])=>{const el=document.getElementById(id);if(el)el.value=v;});
+  if(focus&&focus in keep) document.getElementById(focus)?.focus();
+}
+
+// معاملة وحدة عشان ما يعالج صيدليان نفس الطلب مرتين
+async function fsMove(id,from,data){
+  const ref=fbDb.collection(FS_COL).doc(id);
+  await fbDb.runTransaction(async tx=>{
+    const cur=await tx.get(ref);
+    if(cur.data()?.status!==from) throw new Error('stale');
+    tx.update(ref,data);
+  });
+}
+function fsFail(e){showMsg(e.message==='stale'?'⚠️ الطلب تمت معالجته من شخص ثاني':'❌ ما انحفظ، حاول مرة ثانية');}
+
+async function handleFs(id,ok){
+  const r=fsDocs.find(x=>x.id===id); if(!r) return;
+  const note=document.getElementById('fn-'+id)?.value.trim()||'';
+  const data={status:ok?'approved':'rejected',pharmNote:note,handledBy:CUD.name||'',handledAt:firebase.firestore.FieldValue.serverTimestamp()};
+  if(ok){
+    const given=r.items.map((_,i)=>document.getElementById(`fq-${id}-${i}`).value);
+    if(given.some(v=>v===''||!Number.isInteger(+v)||+v<0)){showMsg('⚠️ راجع الكميات المصروفة');return;}
+    if(given.every(v=>+v===0)){showMsg('⚠️ كل الكميات صفر، استخدم الرفض');return;}
+    data.items=r.items.map((it,i)=>({...it,given:+given[i]}));
+  }else if(!note){showMsg('⚠️ اكتب سبب الرفض للتمريض');return;}
+  try{
+    await fsMove(id,'pending',data);
+    showMsg(ok?'✅ تم التجهيز وتبلّغ التمريض':'تم الرفض');
+    logActivity(ok?'✅ تجهيز Floor Stock':'❌ رفض Floor Stock',`${r.fromDept||r.fromName}${note?' — '+note:''}`);
+  }catch(e){fsFail(e);}
+}
+async function receiveFs(id){
+  try{
+    await fsMove(id,'approved',{status:'delivered',receivedBy:CUD.name||'',receivedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    showMsg('📦 تم تأكيد الاستلام');
+    logActivity('📦 استلام Floor Stock',CUD.dept||CUD.name);
+  }catch(e){fsFail(e);}
 }
 
 </script>
