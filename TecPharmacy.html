@@ -3842,10 +3842,12 @@ function fsItemsHtml(r){
     ${done?`<td style="font-weight:700;color:${i.given===0?'var(--danger)':i.given<i.qty?'var(--warn)':'var(--success)'}">${i.given===0?'❌ غير متوفر':i.given<i.qty?`⚠️ جزئي: ${i.given} ${fsEsc(i.unit||'')}`:'✅ تم تجهيزه'}</td>`:''}</tr>`).join('')}
   </tbody></table></div>`;
 }
+// Crash Cart له نص خاص بعد قبول الصيدلي
+function fsLabel(r){return r.type==='crashcart'&&r.status==='preparing'?'✅ تم وصول التبليغ':FS_L[r.status]||fsEsc(r.status);}
 function fsSteps(r){
   if(r.status==='rejected') return '';
   const at={pending:0,preparing:1,ready:2,approved:2,delivered:3}[r.status]??0;
-  return `<div class="fs-steps">${['جاري الانتظار','جاري تجهيز الطلبية','الطلبية جاهزة'].map((t,i)=>`<div class="${i<at?'done':i===at?'now':''}"><i>${i<at?'✓':i+1}</i>${t}</div>`).join('')}</div>`;
+  return `<div class="fs-steps">${['جاري الانتظار',r.type==='crashcart'?'تم وصول التبليغ':'جاري تجهيز الطلبية','الطلبية جاهزة'].map((t,i)=>`<div class="${i<at?'done':i===at?'now':''}"><i>${i<at?'✓':i+1}</i>${t}</div>`).join('')}</div>`;
 }
 function fsHead(r,title){
   const c=FS_C[r.status]||'var(--warn)';
@@ -3857,7 +3859,7 @@ function fsHead(r,title){
       ${r.note?`<div class="req-meta">📝 ${fsEsc(r.note)}</div>`:''}
       ${r.pharmNote?`<div class="req-wh-note">🏥 رد الصيدلية: ${fsEsc(r.pharmNote)}</div>`:''}
       ${r.handledBy?`<div class="req-meta">👤 الصيدلي: ${fsEsc(r.handledBy)}</div>`:''}
-    </div><span class="badge" style="background:color-mix(in srgb,${c} 12%,transparent);color:${c};white-space:nowrap">${FS_L[r.status]||fsEsc(r.status)}</span></div>`;
+    </div><span class="badge" style="background:color-mix(in srgb,${c} 12%,transparent);color:${c};white-space:nowrap">${fsLabel(r)}</span></div>`;
 }
 function fsBadge(tab,label,n){
   const b=document.querySelector(`.tab-btn[data-tab="${tab}"]`);
@@ -3873,7 +3875,7 @@ function loadMyFs(){
     }else list.forEach(r=>{
       if(!(r.id in fsMine)||fsMine[r.id]===r.status) return;
       const what=r.type==='crashcart'?'Crash Cart':r.type==='discharge'?'طلب أدوية الخروج':'طلبك';
-      if(r.status==='preparing') fsAlert(`🔄 جاري تجهيز ${what}`,'nurse-req');
+      if(r.status==='preparing') fsAlert(r.type==='crashcart'?'✅ Crash Cart: تم وصول التبليغ للصيدلية':`🔄 جاري تجهيز ${what}`,'nurse-req');
       if(fsReady(r)){
         const no=(r.items||[]).filter(i=>i.given===0).length;
         fsAlert(`✅ ${what} جاهز للاستلام${no?` — ${no} صنف غير متوفر`:''}`,'nurse-req');
@@ -3969,7 +3971,7 @@ async function startFs(id){
   try{
     await fsMove(id,['pending'],{status:'preparing',pharmNote:fsNote(id),handledBy:CUD.name||'',handledAt:fsNow()});
     pushNotify(FS_COL,id);
-    showMsg('✅ قبلت الطلب، وتبلّغ التمريض: جاري تجهيز الطلبية');
+    showMsg(fsFind(id)?.type==='crashcart'?'✅ تبلّغ التمريض: تم وصول التبليغ':'✅ قبلت الطلب، وتبلّغ التمريض: جاري تجهيز الطلبية');
   }catch(e){fsFail(e);}
 }
 async function finishFs(id){
