@@ -4,11 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TecPharmacy — نظام إدارة الدواء</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0077b6">
+<meta name="apple-mobile-web-app-title" content="TecPharmacy">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
 <!-- Firebase compat SDK - loaded before any script -->
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-messaging-compat.js"></script>
 <style>
 /* ═══ VARIABLES ═══ */
 :root {
@@ -286,6 +292,13 @@ td { padding:11px 14px; font-size:13px; }
 .search-inp:focus { border-color:var(--accent); }
 .search-inp::placeholder { color:var(--text-muted); }
 
+#push-bar { display:none; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--surface); border:1px solid var(--accent); border-radius:12px; padding:12px 14px; margin:14px 14px 0; font-size:13px; font-weight:600; }
+.user-card-header { flex-wrap:wrap; }
+.user-perms { flex:1 1 100%; }
+#push-bar .btn-primary { width:auto; }
+.fs-av { font-size:11px; font-weight:700; white-space:nowrap; direction:ltr; }
+.fs-av.y { color:#15803d; } .fs-av.n { color:#dc2626; }
+[data-theme="dark"] .fs-av.y, body.dark .fs-av.y { color:#4ade80; } [data-theme="dark"] .fs-av.n, body.dark .fs-av.n { color:#f87171; }
 #fs-alerts { position:fixed; top:10px; left:50%; transform:translateX(-50%); width:min(94vw,460px); z-index:500; display:grid; gap:8px; }
 .fs-alert { display:flex; background:var(--surface); color:var(--text); border:1px solid var(--accent); border-right:5px solid var(--accent); border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.2); }
 .fs-alert button { background:none; border:none; color:inherit; font-family:inherit; cursor:pointer; padding:12px 14px; }
@@ -377,6 +390,7 @@ td { padding:11px 14px; font-size:13px; }
   <!-- Tabs -->
   <div class="tabs-bar" id="tabs-bar"></div>
 
+  <div id="push-bar" role="status"><span id="push-msg"></span><button class="btn-primary" id="push-btn" onclick="pushEnable()">🔔 تفعيل</button></div>
   <!-- TAB: DASHBOARD -->
   <div class="tab-content" id="tab-dashboard">
     <div class="stats-grid">
@@ -389,6 +403,11 @@ td { padding:11px 14px; font-size:13px; }
       <div class="card-title">👥 إدارة المستخدمين</div>
       <button class="btn-primary" onclick="openAddUser()" style="margin-bottom:16px">➕ إضافة مستخدم</button>
       <div id="users-list"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">💾 نسخة احتياطية كاملة</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px">تحفظ الأدوية والطلبات والمستخدمين في ملف على جهازك. الملف فيه أسماء مرضى، فاحفظه في مكان آمن.</div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn-secondary" onclick="fullBackup(this)">💾 حفظ نسخة الآن</button><span id="backup-info" style="font-size:12px"></span></div>
     </div>
     <div class="card">
       <div class="card-title">📋 آخر العمليات</div>
@@ -412,7 +431,7 @@ td { padding:11px 14px; font-size:13px; }
           <select id="inp-type">
             <option>أقراص</option><option>كبسول</option><option>شراب</option>
             <option>حقن</option><option>مرهم</option><option>قطرة</option>
-            <option>أمبول</option><option>بخاخ</option><option>أخرى</option>
+            <option>أمبول</option><option>بخاخ</option><option>أقراص ممتدة</option><option>محلول وريدي</option><option>كريم</option><option>جل</option><option>تحاميل</option><option>بخاخ أنف</option><option>محلول استنشاق</option><option>مسحوق</option><option>أخرى</option>
           </select>
         </div>
         <div class="field"><label>الكمية</label><input type="number" id="inp-qty" min="0" placeholder="0"></div>
@@ -565,7 +584,6 @@ td { padding:11px 14px; font-size:13px; }
   <div class="tab-content" id="tab-nurse-req">
     <div class="card">
       <div class="card-title">💊 طلب أدوية من الصيدلية</div>
-      <button class="btn-secondary fs-notify" onclick="fsAskNotify()" style="display:none;margin-bottom:12px">🔔 فعّل إشعارات الجهاز</button>
       <div class="filter-bar">
         <button class="fbtn active" id="fs-t-ward" onclick="setFsType('ward')">🩺 أدوية للقسم</button>
         <button class="fbtn" id="fs-t-dis" onclick="setFsType('discharge')">🏠 أدوية خروج مريض</button>
@@ -616,7 +634,6 @@ td { padding:11px 14px; font-size:13px; }
 
   <!-- TAB: NURSING INBOX (PHARMACY) -->
   <div class="tab-content" id="tab-floor-in">
-    <button class="btn-secondary fs-notify" onclick="fsAskNotify()" style="display:none;margin-bottom:12px">🔔 فعّل إشعارات الجهاز</button>
     <div class="filter-bar">
       <button class="fbtn active" onclick="setFsF('all',this)">الكل</button>
       <button class="fbtn" onclick="setFsF('pending',this)">⏳ جديدة</button>
@@ -625,6 +642,10 @@ td { padding:11px 14px; font-size:13px; }
       <button class="fbtn" onclick="setFsF('delivered',this)">📦 مُستلَمة</button>
       <button class="fbtn" onclick="setFsF('rejected',this)">❌ مرفوضة</button>
       <button class="fbtn" onclick="setFsF('discharge',this)">🏠 أدوية خروج</button>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+      <input type="search" placeholder="🔍 رقم ملف، مريض، قسم أو دواء" oninput="fsQ=fsNorm(this.value);renderFsInbox()" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:6px 10px;color:var(--text);font-family:Cairo,sans-serif;font-size:12px;flex:1;min-width:180px">
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted)">🗓️ شهر سابق <input type="month" onchange="fsMonth(this.value)" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:6px 10px;color:var(--text);font-family:Cairo,sans-serif;font-size:12px"></label>
     </div>
     <div id="fs-inbox"><div class="empty"><div class="icon">🩺</div><p>لا توجد طلبات</p></div></div>
   </div>
@@ -638,7 +659,19 @@ td { padding:11px 14px; font-size:13px; }
       <button class="fbtn" onclick="setWhF('rejected',this)">❌ مرفوض</button>
       <button class="fbtn" onclick="setWhF('delivered',this)">📦 مُسلَّم</button>
     </div>
+    <div style="margin-bottom:12px"><label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted)">🗓️ شهر سابق <input type="month" onchange="whMonth(this.value)" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:6px 10px;color:var(--text);font-family:Cairo,sans-serif;font-size:12px"></label></div>
     <div id="wh-reqs"><div class="empty"><div class="icon">📦</div><p>لا توجد طلبات</p></div></div>
+  </div>
+
+  <!-- TAB: CUSTODIAN INBOX -->
+  <div class="tab-content" id="tab-cust-in">
+    <div class="filter-bar">
+      <button class="fbtn active" onclick="setCustF('pending',this)">⏳ جديدة</button>
+      <button class="fbtn" onclick="setCustF('approved',this)">✅ موافق</button>
+      <button class="fbtn" onclick="setCustF('rejected',this)">❌ مرفوض</button>
+      <button class="fbtn" onclick="setCustF('all',this)">الكل (آخر 30 يوم)</button>
+    </div>
+    <div id="cust-reqs"></div>
   </div>
 
   <!-- TAB: WAREHOUSE INVENTORY (read-only) -->
@@ -822,13 +855,25 @@ td { padding:11px 14px; font-size:13px; }
   </div>
 </div>
 
+<!-- Edit User Modal -->
+<div class="modal-bg" id="edit-user-modal"><div class="modal">
+  <h3>✏️ تعديل المستخدم</h3>
+  <input type="hidden" id="eu-id">
+  <div class="field"><label>الاسم</label><input type="text" id="eu-name" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"></div>
+  <div class="field"><label>الدور</label><select id="eu-role" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none">
+    <option value="pharmacy-in">مشرف صيدلية داخلية</option><option value="pharmacy-out">مشرف صيدلية خارجية</option><option value="warehouse">موظف مستودع</option><option value="custodian">أمين عهدة</option><option value="nurse">تمريض</option><option value="admin">أدمن</option></select></div>
+  <div class="field"><label>القسم</label><input type="text" id="eu-dept" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"></div>
+  <div class="modal-btns"><button class="btn-primary" onclick="saveEditUser()">حفظ</button><button class="btn-secondary" onclick="closeModal('edit-user-modal')">إلغاء</button></div>
+  <div class="modal-err" id="eu-err"></div>
+</div></div>
+
 <!-- Edit Drug Modal -->
 <div class="modal-bg" id="edit-drug-modal">
   <div class="modal">
     <h3>تعديل دواء</h3>
     <input type="hidden" id="ed-id">
     <div class="field"><label>الاسم</label><input type="text" id="ed-name" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;"></div>
-    <div class="field"><label>النوع</label><select id="ed-type" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;"><option>أقراص</option><option>كبسول</option><option>شراب</option><option>حقن</option><option>مرهم</option><option>قطرة</option><option>أمبول</option><option>بخاخ</option><option>أخرى</option></select></div>
+    <div class="field"><label>النوع</label><select id="ed-type" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;"><option>أقراص</option><option>كبسول</option><option>شراب</option><option>حقن</option><option>مرهم</option><option>قطرة</option><option>أمبول</option><option>بخاخ</option><option>أقراص ممتدة</option><option>محلول وريدي</option><option>كريم</option><option>جل</option><option>تحاميل</option><option>بخاخ أنف</option><option>محلول استنشاق</option><option>مسحوق</option><option>أخرى</option></select></div>
     <div class="field"><label>الكمية</label><input type="number" id="ed-qty" min="0" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;"></div>
     <div class="field"><label>تاريخ الانتهاء</label><input type="date" id="ed-exp" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;"></div>
     <div class="field"><label>التصنيف</label><select id="ed-cat" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;"><option value="regular">عادي</option><option value="narcotic">مخدر 🔴</option><option value="psycho">نفسي 🟣</option></select></div>
@@ -1398,7 +1443,7 @@ const FB_CONFIG={
 };
 
 let fbApp,fbAuth,fbDb,CU=null,CUD=null,loginBlock='';
-let drugs=[],invF='all',whF='all',whInvF='all',reqItems=[];
+let drugsAt=0,drugs=[],invF='all',whF='all',whInvF='all',reqItems=[];
 
 window.addEventListener('load',function(){
   fbApp=firebase.initializeApp(FB_CONFIG);
@@ -1459,7 +1504,8 @@ function doLogin(){
     });
 }
 
-function doLogout(){
+async function doLogout(){
+  await pushForget();
   fbAuth.signOut();
 }
 
@@ -1472,6 +1518,8 @@ function onLogin(){
   buildTabs();
   if(['admin','pharmacy-in'].includes(CUD.role)) watchFsInbox();
   if(CUD.role==='nurse') loadMyFs();
+  if(['admin','custodian'].includes(CUD.role)) loadCustReqs();
+  pushSetup();
   loadDrugsFromFirebase().then(()=>{
     if(!CUD) return;
     fsCatalog=null;
@@ -1481,7 +1529,7 @@ function onLogin(){
 }
 
 function onLogout(){
-  stopFs();
+  stopFs(); stopLive();
   document.getElementById('app').style.display='none';
   document.getElementById('login-screen').style.display='flex';
   document.getElementById('l-empid').value='';
@@ -1507,6 +1555,7 @@ function buildTabs(){
     {id:'nurse-req',  label:'💊 طلب أدوية من الصيدلية', roles:['nurse']},
     {id:'floor-in',   label:'🩺 طلبات التمريض',     roles:['admin','pharmacy-in']},
     {id:'wh-reqs',    label:'📦 الطلبات الواردة', roles:['admin','warehouse']},
+    {id:'cust-in',    label:'🔑 طلبات العهدة',    roles:['admin','custodian']},
     {id:'wh-inv',     label:'💊 أدوية المستودع',  roles:['warehouse']},
     // Extra tabs from permissions (for non-admin roles)
     {id:'dispense',   label:'🔄 حركة الصرف',      roles:['pharmacy-in','pharmacy-out','warehouse'], perm:'dispense'},
@@ -1583,10 +1632,11 @@ function onTabSwitch(id){
   if(id==='dashboard')  loadDashboard();
   if(id==='dose-calc')  {document.getElementById('dc-result').style.display='none';document.getElementById('dc-empty').style.display='block';}
   if(id==='drug-inter') {document.getElementById('di-result').innerHTML='';}
-  if(id==='nurse-req')  {renderFsList();fsNotifyBtn();}
-  if(id==='floor-in')   {renderFsInbox();fsNotifyBtn();}
+  if(id==='nurse-req')  renderFsList();
+  if(id==='floor-in')   renderFsInbox();
   if(id==='wh-reqs')    loadWhReqs();
   if(id==='cust-req')   loadMyCReqs();
+  if(id==='cust-in')    loadCustReqs();
   if(id==='wh-inv')     renderWhInv();
   if(id==='pharm-req')  loadMyReqs();
   if(id==='dispense')   updateDispSel();
@@ -1599,7 +1649,8 @@ async function loadDrugsFromFirebase(){
     const snap=await fbDb.collection('tp_drugs').get();
     if(!snap.empty) drugs=snap.docs.map(d=>({id:d.id,...d.data()}));
     else drugs=[];
-  }catch(e){ drugs=[]; }
+    drugsAt=Date.now();
+  }catch(e){ if(!drugsAt) drugs=[]; }
 }
 
 async function saveDrug(drug){
@@ -1724,7 +1775,7 @@ function renderInv(){
     </td>`:''
     return `<tr>
       <td style="color:var(--text-muted);font-size:11px">${i+1}</td>
-      <td><div style="font-weight:700">${d.name||''} ${cat}</div><div style="margin-top:2px">${groupBadge}</div><div style="font-size:10px;color:var(--text-muted)">${d.type||''} ${d.note?'• '+d.note:''}</div></td>
+      <td><div style="font-weight:700">${d.name||''} ${cat}</div><div style="margin-top:2px">${groupBadge}</div><div style="font-size:10px;color:var(--text-muted)">${d.type||''} ${d.batch?'• Batch '+d.batch:''} ${d.note?'• '+d.note:''}</div></td>
       <td><span style="background:#0099ff15;color:var(--accent2);padding:3px 10px;border-radius:20px;font-weight:700;font-size:12px">📦 ${d.qty||0}</span></td>
       <td style="font-size:12px">${fmtDate(d.exp)}</td>
       <td><span class="badge ${st.c}">${st.l}</span></td>
@@ -1774,13 +1825,16 @@ async function saveEdit(){
   const id=document.getElementById('ed-id').value;
   const d=drugs.find(x=>x.id===id);
   if(!d) return;
+  const was=d.name+d.type;
   d.name=document.getElementById('ed-name').value.trim();
   d.type=document.getElementById('ed-type').value;
+  // تغيّر الاسم أو النوع يلغي الربط القديم بدليل الأدوية
+  if(was!==d.name+d.type) d.ck=[];
   d.qty=+document.getElementById('ed-qty').value;
   d.exp=document.getElementById('ed-exp').value;
   d.cat=document.getElementById('ed-cat').value;
   d.note=document.getElementById('ed-note').value.trim();
-  await fbDb.collection('tp_drugs').doc(id).update({name:d.name,type:d.type,qty:d.qty,exp:d.exp,cat:d.cat,note:d.note});
+  await fbDb.collection('tp_drugs').doc(id).update({name:d.name,type:d.type,qty:d.qty,exp:d.exp,cat:d.cat,note:d.note,ck:d.ck||[]});
   await logActivity('تعديل دواء',d.name);
   showMsg('✅ تم التعديل');
   closeModal('edit-drug-modal');
@@ -1937,11 +1991,12 @@ function clearReq(){reqItems=[];renderReqList();document.getElementById('preq-no
 async function submitReq(){
   if(!reqItems.length){showMsg('⚠️ أضف أدوية للقائمة');return;}
   const note=document.getElementById('preq-note').value.trim();
-  await fbDb.collection('tp_requests').add({
-    items:reqItems,note,status:'pending',
+  const ref=await fbDb.collection('tp_requests').add({
+    month:monthKey(new Date()),items:reqItems,note,status:'pending',
     fromUid:CU.uid,fromName:CUD.name,fromRole:CUD.role,fromDept:CUD.dept||'',
     createdAt:firebase.firestore.FieldValue.serverTimestamp()
   });
+  pushNotify('tp_requests',ref.id);
   await logActivity('📝 طلب أدوية',`${reqItems.length} صنف من ${CUD.name}`);
   showMsg('✅ تم إرسال الطلب');
   clearReq();
@@ -1952,10 +2007,10 @@ function loadMyReqs(){
   if(!fbDb||!CU) return;
   const wrap=document.getElementById('my-reqs');
   if(!wrap) return;
-  fbDb.collection('tp_requests').where('fromUid','==',CU.uid)
-    .onSnapshot(snap=>{
-      if(snap.empty){wrap.innerHTML='<div class="empty"><div class="icon">📋</div><p>لا توجد طلبات</p></div>';return;}
-      const docs=snap.docs.sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
+  if(liveUnsubs.my) return;
+  liveUnsubs.my=liveRecent('tp_requests',['pending','approved'],CU.uid,all=>{
+      if(!all.length){wrap.innerHTML='<div class="empty"><div class="icon">📋</div><p>لا توجد طلبات</p></div>';return;}
+      const docs=all.sort((a,b)=>(b.data().createdAt?.seconds||9e9)-(a.data().createdAt?.seconds||9e9));
       const stL={pending:'⏳ معلق',approved:'✅ موافق',rejected:'❌ مرفوض',delivered:'📦 مُسلَّم'};
       const stC={pending:'var(--warn)',approved:'var(--success)',rejected:'var(--danger)',delivered:'var(--accent2)'};
       wrap.innerHTML=docs.map(d=>{
@@ -1986,12 +2041,12 @@ function setWhF(f,btn){
   loadWhReqs();
 }
 
-function loadWhReqs(){
+function renderWhReqs(){
   if(!fbDb) return;
   const wrap=document.getElementById('wh-reqs');
   if(!wrap) return;
-  fbDb.collection('tp_requests').onSnapshot(snap=>{
-    let docs=snap.docs.sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
+  {
+    let docs=[...(whOld||whDocs)].sort((a,b)=>(b.data().createdAt?.seconds||9e9)-(a.data().createdAt?.seconds||9e9));
     if(whF!=='all') docs=docs.filter(d=>d.data().status===whF);
     if(!docs.length){wrap.innerHTML='<div class="empty"><div class="icon">📦</div><p>لا توجد طلبات</p></div>';return;}
     const stL={pending:'⏳ معلق',approved:'✅ موافق',rejected:'❌ مرفوض',delivered:'📦 مُسلَّم'};
@@ -2034,12 +2089,13 @@ function loadWhReqs(){
         ${actions}
       </div>`;
     }).join('');
-  });
+  }
 }
 
 async function approveReq(id,fromUid,itemsLen){
   const snap=await fbDb.collection('tp_requests').doc(id).get();
   const r=snap.data();
+  if(r?.status!=='pending'){showMsg('⚠️ الطلب تمت معالجته من شخص ثاني');return;}
   const note=document.getElementById('wn-note-'+id)?.value.trim()||'';
   const updatedItems=(r.items||[]).map((item,i)=>{
     const el=document.getElementById(`wq-${id}-${i}`);
@@ -2047,7 +2103,7 @@ async function approveReq(id,fromUid,itemsLen){
   });
   // Deduct from inventory
   for(const item of updatedItems){
-    const d=drugs.find(x=>(x.name||'').toLowerCase().includes(item.drug.toLowerCase()));
+    const q=item.drug.toLowerCase(),d=drugs.find(x=>(x.name||'').toLowerCase()===q)||drugs.find(x=>(x.name||'').toLowerCase().includes(q));
     if(d){
       d.qty=Math.max(0,(d.qty||0)-item.qty);
       await fbDb.collection('tp_drugs').doc(d.id).update({qty:d.qty});
@@ -2057,6 +2113,7 @@ async function approveReq(id,fromUid,itemsLen){
     status:'approved',items:updatedItems,warehouseNote:note,
     updatedBy:CUD.name,updatedAt:firebase.firestore.FieldValue.serverTimestamp()
   });
+  pushNotify('tp_requests',id);
   await logActivity('✅ موافقة على طلب',`${itemsLen} صنف${note?' — '+note:''}`);
   showMsg('✅ تمت الموافقة');
   renderInv(); updateDispSel();
@@ -2068,6 +2125,7 @@ async function rejectReq(id,fromUid){
     status:'rejected',warehouseNote:note,
     updatedBy:CUD.name,updatedAt:firebase.firestore.FieldValue.serverTimestamp()
   });
+  pushNotify('tp_requests',id);
   await logActivity('❌ رفض طلب',note||'');
   showMsg('تم الرفض');
 }
@@ -2076,6 +2134,7 @@ async function deliverReq(id,fromUid){
   await fbDb.collection('tp_requests').doc(id).update({
     status:'delivered',updatedAt:firebase.firestore.FieldValue.serverTimestamp()
   });
+  pushNotify('tp_requests',id);
   showMsg('📦 تم التسليم');
 }
 
@@ -2109,7 +2168,7 @@ function renderWhInv(){
     const cat=(d.cat||d.category)==='narcotic'?'<span class="badge badge-narc">🔴</span>':(d.cat||d.category)==='psycho'?'<span class="badge badge-psych">🟣</span>':'';
     return `<tr>
       <td style="color:var(--text-muted);font-size:11px">${i+1}</td>
-      <td><div style="font-weight:700">${d.name||''} ${cat}</div><div style="margin-top:2px">${groupBadge}</div><div style="font-size:10px;color:var(--text-muted)">${d.type||''}</div></td>
+      <td><div style="font-weight:700">${d.name||''} ${cat}</div><div style="font-size:10px;color:var(--text-muted)">${d.type||''} ${d.batch?'• Batch '+d.batch:''}</div></td>
       <td><span style="background:#0099ff15;color:var(--accent2);padding:3px 10px;border-radius:20px;font-weight:700;font-size:12px">📦 ${d.qty||0}</span></td>
       <td style="font-size:12px">${fmtDate(d.exp)}</td>
       <td><span class="badge ${st.c}">${st.l}</span></td>
@@ -2125,9 +2184,11 @@ async function loadDashboard(){
   if(!fbDb) return;
 
   // Get requests
-  const rSnap=await fbDb.collection('tp_requests').get().catch(()=>({docs:[]}));
+  const rSnap=await fbDb.collection('tp_requests').orderBy('createdAt','desc').limit(50).get().catch(()=>({docs:[]}));
+  const pSnap=await fbDb.collection('tp_requests').where('status','==','pending').get().catch(()=>({docs:[]}));
+  fsBackupInfo();
   const allReqs=rSnap.docs.map(d=>({id:d.id,...d.data()}));
-  document.getElementById('st-pending').textContent=allReqs.filter(r=>r.status==='pending').length;
+  document.getElementById('st-pending').textContent=pSnap.docs.length;
 
   // Get activity log
   const aSnap=await fbDb.collection('tp_activity').orderBy('createdAt','desc').limit(50).get().catch(()=>({docs:[]}));
@@ -2320,10 +2381,10 @@ async function loadUsers(){
         </div>
         <div style="display:flex;align-items:center;gap:6px">
           <span class="badge badge-approved">${roles[u.role]||u.role}</span>
-          ${!isSelf?`<button class="btn-secondary" style="padding:4px 10px;font-size:11px;margin-left:4px" onclick="openEditUser('${u.uid}','${u.name}','${docId}')">✏️</button>
+          ${!isSelf?`<button class="btn-secondary" style="padding:4px 10px;font-size:11px;margin-left:4px" aria-label="تعديل المستخدم" onclick="openEditUser('${docId}')">✏️</button>
           <button class="btn-danger" style="padding:4px 10px" onclick="deleteUser('${u.uid}','${u.name}')">حذف</button>`:''}
         </div>
-        ${!isSelf&&u.role!=='nurse'?`<div style="margin-top:10px">
+        ${!isSelf&&u.role!=='nurse'?`<div class="user-perms" style="margin-top:10px">
           <div style="font-size:11px;color:var(--accent);font-weight:700;margin-bottom:6px">🔑 الصلاحيات — اضغط لتفعيل أو إلغاء</div>
           <div style="display:flex;flex-wrap:wrap;gap:4px">${permToggles}</div>
         </div>`:''}
@@ -2479,11 +2540,12 @@ window.submitCReq=async function(){
   if(!CU||!fbDb){showMsg('⚠️ سجّل دخول أولاً');return;}
   if(!cReqItems.length){showMsg('⚠️ أضف أدوية للقائمة');return;}
   const note=document.getElementById('creq-note')?.value.trim()||'';
-  await fbDb.collection('tp_cust_requests').add({
-    items:cReqItems,note,status:'pending',
+  const ref=await fbDb.collection('tp_cust_requests').add({
+    month:monthKey(new Date()),items:cReqItems,note,status:'pending',
     fromUid:CU.uid,fromName:CUD.name,fromRole:CUD.role,fromDept:CUD.dept||'',
     createdAt:firebase.firestore.FieldValue.serverTimestamp()
   });
+  pushNotify('tp_cust_requests',ref.id);
   await logActivity('🔑 طلب من أمين العهدة',`${cReqItems.length} صنف من ${CUD.name}`);
   showMsg('✅ تم إرسال الطلب لأمين العهدة');
   clearCReq();
@@ -2494,10 +2556,10 @@ function loadMyCReqs(){
   if(!fbDb||!CU) return;
   const wrap=document.getElementById('my-creqs');
   if(!wrap) return;
-  fbDb.collection('tp_cust_requests').where('fromUid','==',CU.uid)
-    .onSnapshot(snap=>{
-      if(snap.empty){wrap.innerHTML='<div class="empty"><div class="icon">📋</div><p>لا توجد طلبات</p></div>';return;}
-      const docs=snap.docs.sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
+  if(liveUnsubs.myc) return;
+  liveUnsubs.myc=liveRecent('tp_cust_requests',['pending'],CU.uid,all=>{
+      if(!all.length){wrap.innerHTML='<div class="empty"><div class="icon">📋</div><p>لا توجد طلبات</p></div>';return;}
+      const docs=all.sort((a,b)=>(b.data().createdAt?.seconds||9e9)-(a.data().createdAt?.seconds||9e9));
       const stL={pending:'⏳ معلق',approved:'✅ موافق',rejected:'❌ مرفوض'};
       const stC={pending:'var(--warn)',approved:'var(--success)',rejected:'var(--danger)'};
       wrap.innerHTML=docs.map(d=>{
@@ -2738,7 +2800,7 @@ function whBackup(){
       qty:d.qty||0,
       exp:d.exp||'',
       cat:d.cat||'regular',
-      note:d.note||''
+      note:d.note||'',group:d.group||'',unit:d.unit||'',batch:d.batch||'',ck:d.ck||[]
     }))
   };
   const json=JSON.stringify(backup,null,2);
@@ -2765,7 +2827,7 @@ function whRestore(e){
         qty:  d.qty||0,
         exp:  d.exp||'',
         cat:  d.cat||d.category||'regular',
-        note: d.note||'',
+        note: d.note||'',group:d.group||'',unit:d.unit||'',batch:d.batch||'',ck:d.ck||[],
       })).filter(d=>d.name.trim());
 
       if(!normalized.length){showMsg('❌ لا توجد أدوية في الملف');return;}
@@ -2862,7 +2924,8 @@ window.confirmWhRestore = async function(){
 
 // ═══ NURSING REQUESTS ═══
 // tp_floor_requests: pending → preparing → ready → delivered ، أو rejected من الصيدلية
-const FS_COL='tp_floor_requests';
+const FS_COL='tp_floor_requests',FS_OPEN=['pending','preparing','ready','approved'];
+let fsOld=null,fsQ='';
 const FS_L={pending:'⏳ بانتظار الصيدلية',preparing:'🔄 جاري التجهيز',ready:'✅ الطلبية جاهزة',approved:'✅ الطلبية جاهزة',rejected:'❌ مرفوض',delivered:'📦 تم الاستلام'};
 const FS_C={pending:'var(--warn)',preparing:'var(--accent2)',ready:'var(--success)',approved:'var(--success)',rejected:'var(--danger)',delivered:'var(--text-muted)'};
 let fsItems=[],fsType='ward',fsF='all',fsDocs=[],fsKnown=null,fsMine=null,fsUnsubMine=null,fsUnsubIn=null,fsPick=null,fsMatches=[];
@@ -3555,7 +3618,7 @@ Nicotine|نيكوتين|A7mg/24h,14mg/24h,21mg/24h;T2mg gum,4mg gum
 Iohexol|يوهيكسول صبغة|I300mg I/ml,350mg I/ml
 Gadobutrol|جادوبوترول صبغة رنين|I1mmol/ml
 Barium Sulfate|باريوم|S`;
-let fsCatalog=null;
+let fsCatalog=null,fsLoading=false;
 function fsNorm(v){
   return String(v||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')
     .replace(/(\d)\s+(?=(mg|mcg|g|ml|iu|meq|%))/g,'$1').replace(/\s+/g,' ').trim();
@@ -3578,7 +3641,31 @@ function fsBuildCatalog(){
     const cat=flag==='n'?'narcotic':flag==='y'?'psycho':(cats[n]||'regular');
     forms.split(';').forEach(g=>g.slice(1).split(',').forEach(c=>add((n+' '+c).trim(),FS_FORMS[g[0]],cat,ar)));
   });
-  drugs.forEach(d=>add((d.name||'').trim(),d.type||'',d.cat||d.category||'regular',''));
+  // الربط بالمخزون: ck = "اسم الدليل|الشكل"، والنجمة تعني إن التركيز مو مكتوب في المخزون
+  const byKey=new Map(out.map(d=>[fsNorm(d.name)+'|'+d.form,d]));
+  const live=d=>(d.qty||0)>0&&daysLeft(d.exp)>=0;
+  const hide=[],own=[];
+  drugs.forEach(d=>{
+    const keys=d.ck?.length?d.ck:[(d.name||'')+'|'+(d.type||'')];
+    let hit=false;
+    keys.forEach(k=>{
+      const [n,f]=k.split('|');
+      if(n.endsWith(' *')){ if(live(d)) hide.push([fsNorm(n.slice(0,-2)),f]); return; }
+      const c=byKey.get(fsNorm(n)+'|'+f);
+      if(c){hit=true; c.av=c.av||live(d); c.k+=' '+fsNorm(d.name);}
+    });
+    if(!hit) own.push(d);
+  });
+  // تركيزات ما نعرف هل هي المتوفرة أو لا: نعرض صنف المخزون بدالها عشان ما نقول عنها غير متوفرة بالغلط
+  for(let i=out.length-1;i>=0;i--){
+    const d=out[i],n=fsNorm(d.name);
+    if(!d.av&&hide.some(([h,f])=>d.form===f&&(n===h||n.startsWith(h+' ')))) out.splice(i,1);
+  }
+  own.forEach(d=>{
+    const n=(d.name||'').trim(),f=d.type||'',dup=out.find(x=>x.own&&x.name===n&&x.form===f);
+    if(dup){dup.av=dup.av||live(d);return;}
+    if(n) out.push({name:n,form:f,cat:d.cat||d.category||'regular',own:true,av:live(d),k:fsNorm(n+' '+f+' '+(FS_EN[f]||'')+' '+(d.ck||[]).join(' ').replace(/[|*]/g,' '))});
+  });
   return out.sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true}));
 }
 
@@ -3605,18 +3692,13 @@ function fsAlert(text,tab){
   el.append(t,x); box.prepend(el);
   while(box.children.length>4) box.lastChild.remove();
   fsBeep();
-  try{if(document.hidden&&'Notification' in window&&Notification.permission==='granted') new Notification('TecPharmacy',{body:text});}catch(e){}
+  try{if(!pushSaved()&&document.hidden&&'Notification' in window&&Notification.permission==='granted') new Notification('TecPharmacy',{body:text});}catch(e){}
 }
-function fsNotifyBtn(){
-  const ask='Notification' in window&&Notification.permission==='default';
-  document.querySelectorAll('.fs-notify').forEach(b=>b.style.display=ask?'inline-flex':'none');
-}
-function fsAskNotify(){try{Notification.requestPermission().then(fsNotifyBtn);}catch(e){}}
 
 function stopFs(){
   if(fsUnsubMine) fsUnsubMine();
   if(fsUnsubIn) fsUnsubIn();
-  fsUnsubMine=fsUnsubIn=null; fsDocs=[]; fsKnown=fsMine=null; fsPick=null; fsF='all'; fsCatalog=null;
+  fsUnsubMine=fsUnsubIn=null; fsDocs=[]; fsOld=null; fsQ=''; fsKnown=fsMine=null; fsPick=null; fsF='all'; fsCatalog=null;
   clearFs(); setFsType('ward');
   ['fs-inbox','my-fs','fs-alerts'].forEach(i=>document.getElementById(i).innerHTML='');
 }
@@ -3635,12 +3717,17 @@ function onFsSearch(){
   const raw=document.getElementById('fs-drug').value.trim(),q=fsNorm(raw);
   const sug=document.getElementById('fs-sug');
   if(q.length<2){sug.style.display='none';return;}
+  // نحدّث التوفر كل 10 دقائق
+  if(Date.now()-drugsAt>6e5&&!fsLoading){
+    fsLoading=true;
+    loadDrugsFromFirebase().then(()=>{fsLoading=false;fsCatalog=null;if(!fsPick&&sug.style.display==='block')onFsSearch();});
+  }
   fsCatalog=fsCatalog||fsBuildCatalog();
   const words=q.split(' ');
   fsMatches=fsCatalog.filter(d=>words.every(w=>d.k.includes(w)))
-    .sort((a,b)=>b.k.startsWith(words[0])-a.k.startsWith(words[0])).slice(0,40);
+    .sort((a,b)=>b.k.startsWith(words[0])-a.k.startsWith(words[0])||!!b.av-!!a.av).slice(0,40);
   sug.innerHTML=fsMatches.map((d,i)=>`<div class="drug-sug-item" onclick="selFsDrug(${i})">
-    <div style="font-weight:700;font-size:13px" dir="auto">${fsEsc(d.name)}${fsCat(d.cat)}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span style="font-weight:700;font-size:13px" dir="auto">${fsEsc(d.name)}${fsCat(d.cat)}</span><span class="fs-av ${d.av?'y':'n'}">● ${d.av?'Available':'Not available'}</span></div>
     <div style="font-size:11px;color:var(--text-muted)">${fsEsc(d.form)}</div></div>`).join('')+
     `<div class="drug-sug-item" onclick="selFsDrug(-1)"><div style="font-weight:700;font-size:13px;color:var(--accent)">✍️ مو بالقائمة؟ اطلبه كما كتبته: ${fsEsc(raw)}</div></div>`;
   sug.style.display='block';
@@ -3708,7 +3795,7 @@ async function submitFs(){
   btn.disabled=true;
   try{
     const data={
-      type:fsType,
+      type:fsType,month:monthKey(new Date()),
       items:(dis?[]:fsItems).map(({drug,form,cat,qty,unit})=>({drug,form,cat,qty,unit})),
       note:document.getElementById('fs-note').value.trim(),
       urgent:document.getElementById('fs-urgent').checked,
@@ -3717,7 +3804,8 @@ async function submitFs(){
       createdAt:firebase.firestore.FieldValue.serverTimestamp()
     };
     if(dis){data.patientFile=file;data.patientName=pname;}
-    await fbDb.collection(FS_COL).add(data);
+    const ref=await fbDb.collection(FS_COL).add(data);
+    pushNotify(FS_COL,ref.id);
     clearFs();
     showMsg('✅ وصل الطلب للصيدلية');
     logActivity(dis?'🏠 طلب أدوية خروج':'🩺 طلب تمريض',`${n?n+' صنف — ':''}${CUD.dept||CUD.name}`);
@@ -3752,8 +3840,8 @@ function fsBadge(tab,label,n){
 function loadMyFs(){
   if(!fbDb||!CU||fsUnsubMine) return;
   const wrap=document.getElementById('my-fs');
-  fsUnsubMine=fbDb.collection(FS_COL).where('fromUid','==',CU.uid).onSnapshot(snap=>{
-    const list=fsSort(snap.docs),ready=list.filter(fsReady);
+  fsUnsubMine=liveRecent(FS_COL,FS_OPEN,CU.uid,docs=>{
+    const list=fsSort(docs),ready=list.filter(fsReady);
     if(!fsMine){
       if(ready.length) fsAlert(`✅ عندك ${ready.length} طلبية جاهزة للاستلام`,'nurse-req');
     }else list.forEach(r=>{
@@ -3784,8 +3872,8 @@ function setFsF(f,btn){
 }
 function watchFsInbox(){
   if(!fbDb||fsUnsubIn) return;
-  fsUnsubIn=fbDb.collection(FS_COL).onSnapshot(snap=>{
-    fsDocs=fsSort(snap.docs);
+  fsUnsubIn=liveRecent(FS_COL,FS_OPEN,null,docs=>{
+    fsDocs=fsSort(docs);
     const pend=fsDocs.filter(r=>r.status==='pending');
     if(!fsKnown){ if(pend.length) fsAlert(`🩺 عندك ${pend.length} طلب جديد من التمريض`,'floor-in'); }
     else pend.filter(r=>!fsKnown.has(r.id)).forEach(r=>fsAlert(`${r.urgent?'🚨 عاجل: ':'🔔 '}${r.type==='discharge'?'طلب أدوية خروج':'طلب أدوية'} من ${r.fromDept||r.fromName}`,'floor-in'));
@@ -3799,13 +3887,20 @@ function fsToggle(id,i){
   document.getElementById(`fq-${id}-${i}`).disabled=!on;
   document.getElementById(`fx-${id}-${i}`).textContent=on?'متوفر':'غير متوفر';
 }
+async function fsMonth(ym){
+  fsOld=null;
+  if(ym){try{fsOld=fsSort(await loadMonth(FS_COL,ym));}catch(e){showMsg('❌ تعذر تحميل الشهر');}}
+  renderFsInbox();
+}
+function fsFind(id){return fsDocs.find(x=>x.id===id)||(fsOld||[]).find(x=>x.id===id);}
 function renderFsInbox(){
   const wrap=document.getElementById('fs-inbox');
   // نحفظ اللي كتبه الصيدلي قبل ما نعيد رسم القائمة
   const keep={};
   wrap.querySelectorAll('input').forEach(i=>keep[i.id]=i.type==='checkbox'?i.checked:i.value);
   const focus=document.activeElement?.id;
-  let list=fsF==='all'?fsDocs:fsF==='discharge'?fsDocs.filter(r=>r.type==='discharge'):fsDocs.filter(r=>r.status===fsF||(fsF==='ready'&&fsReady(r)));
+  const src=(fsOld?fsOld.map(r=>fsDocs.find(x=>x.id===r.id)||r):fsDocs).filter(r=>!fsQ||fsNorm([r.patientFile,r.patientName,r.fromDept,r.fromName,...(r.items||[]).map(i=>i.drug)].join(' ')).includes(fsQ));
+  let list=fsF==='all'?src:fsF==='discharge'?src.filter(r=>r.type==='discharge'):src.filter(r=>r.status===fsF||(fsF==='ready'&&fsReady(r)));
   const rank=r=>r.status==='pending'?(r.urgent?0:1):r.status==='preparing'?2:3;
   list=[...list].sort((a,b)=>rank(a)-rank(b));
   if(!list.length){wrap.innerHTML='<div class="empty"><div class="icon">🩺</div><p>لا توجد طلبات</p></div>';return;}
@@ -3831,8 +3926,8 @@ function renderFsInbox(){
 }
 
 // معاملة وحدة عشان ما يعالج صيدليان نفس الطلب مرتين
-async function fsMove(id,from,data){
-  const ref=fbDb.collection(FS_COL).doc(id);
+async function fsMove(id,from,data,col=FS_COL){
+  const ref=fbDb.collection(col).doc(id);
   await fbDb.runTransaction(async tx=>{
     const cur=await tx.get(ref);
     if(!from.includes(cur.data()?.status)) throw new Error('stale');
@@ -3842,21 +3937,23 @@ async function fsMove(id,from,data){
 function fsFail(e){showMsg(e.message==='stale'?'⚠️ الطلب تمت معالجته من شخص ثاني':'❌ ما انحفظ، حاول مرة ثانية');}
 function fsNow(){return firebase.firestore.FieldValue.serverTimestamp();}
 function fsNote(id){return document.getElementById('fn-'+id)?.value.trim()||'';}
-function fsWho(id){const r=fsDocs.find(x=>x.id===id)||{};return r.fromDept||r.fromName||'';}
+function fsWho(id){const r=fsFind(id)||{};return r.fromDept||r.fromName||'';}
 
 async function startFs(id){
   try{
     await fsMove(id,['pending'],{status:'preparing',pharmNote:fsNote(id),handledBy:CUD.name||'',handledAt:fsNow()});
+    pushNotify(FS_COL,id);
     showMsg('🔄 تبلّغ التمريض: جاري التجهيز');
   }catch(e){fsFail(e);}
 }
 async function finishFs(id){
-  const r=fsDocs.find(x=>x.id===id); if(!r) return;
+  const r=fsFind(id); if(!r) return;
   const items=(r.items||[]).map((it,i)=>({...it,given:document.getElementById(`fa-${id}-${i}`).checked?+document.getElementById(`fq-${id}-${i}`).value:0}));
   if(items.some((it,i)=>document.getElementById(`fa-${id}-${i}`).checked&&(!Number.isInteger(it.given)||it.given<1))){showMsg('⚠️ راجع الكميات المجهزة');return;}
   if(items.length&&items.every(i=>i.given===0)){showMsg('⚠️ كل الأدوية غير متوفرة، اكتب ملاحظة واستخدم الرفض');return;}
   try{
     await fsMove(id,['preparing'],{status:'ready',items,pharmNote:fsNote(id)||r.pharmNote||'',handledBy:CUD.name||'',readyAt:fsNow()});
+    pushNotify(FS_COL,id);
     showMsg('✅ تبلّغ التمريض: الطلبية جاهزة');
     logActivity('✅ تجهيز طلب تمريض',fsWho(id));
   }catch(e){fsFail(e);}
@@ -3866,6 +3963,7 @@ async function rejectFs(id){
   if(!note){showMsg('⚠️ اكتب سبب الرفض للتمريض');return;}
   try{
     await fsMove(id,['pending','preparing'],{status:'rejected',pharmNote:note,handledBy:CUD.name||'',handledAt:fsNow()});
+    pushNotify(FS_COL,id);
     showMsg('تم الرفض');
     logActivity('❌ رفض طلب تمريض',fsWho(id));
   }catch(e){fsFail(e);}
@@ -3876,6 +3974,202 @@ async function receiveFs(id){
     showMsg('📦 تم تأكيد الاستلام');
     logActivity('📦 استلام طلب تمريض',CUD.dept||CUD.name);
   }catch(e){fsFail(e);}
+}
+
+// ═══ LIVE WINDOW ═══
+// نحمّل آخر 30 يوم والطلبات المفتوحة فقط، عشان ما نستهلك حد Firebase مع كثرة الطلبات
+function monthKey(d){return d.toISOString().slice(0,7);}
+function liveRecent(col,open,uid,cb,fail){
+  const c=uid?fbDb.collection(col).where('fromUid','==',uid):fbDb.collection(col);
+  const now=new Date(),prev=new Date(now.getTime()); prev.setUTCDate(0);
+  const recent=uid?c.where('month','in',[monthKey(now),monthKey(prev)]):c.where('createdAt','>=',new Date(Date.now()-30*864e5));
+  const parts=[null,null];
+  const on=i=>snap=>{
+    parts[i]=snap.docs;
+    if(!parts[0]||!parts[1]) return;
+    const m=new Map();
+    parts[1].forEach(d=>m.set(d.id,d)); parts[0].forEach(d=>m.set(d.id,d));
+    cb([...m.values()]);
+  };
+  const u=[recent.onSnapshot(on(0),fail),c.where('status','in',open).onSnapshot(on(1),fail)];
+  return()=>u.forEach(f=>f());
+}
+async function loadMonth(col,ym){
+  const [y,m]=ym.split('-').map(Number);
+  const s=await fbDb.collection(col).where('createdAt','>=',new Date(y,m-1,1)).where('createdAt','<',new Date(y,m,1)).get();
+  return s.docs;
+}
+
+// ═══ WAREHOUSE + CUSTODIAN INBOX ═══
+const RQ_L={pending:'⏳ معلق',approved:'✅ موافق',rejected:'❌ مرفوض',delivered:'📦 مُسلَّم'};
+const RQ_C={pending:'var(--warn)',approved:'var(--success)',rejected:'var(--danger)',delivered:'var(--accent2)'};
+let liveUnsubs={},whDocs=[],whOld=null,custDocs=[],custF='pending';
+function stopLive(){Object.values(liveUnsubs).forEach(f=>f());liveUnsubs={};whDocs=[];whOld=null;custDocs=[];}
+
+async function whMonth(ym){
+  whOld=null;
+  if(ym){try{whOld=await loadMonth('tp_requests',ym);}catch(e){showMsg('❌ تعذر تحميل الشهر');}}
+  renderWhReqs();
+}
+function loadWhReqs(){
+  if(!fbDb) return;
+  if(liveUnsubs.wh){renderWhReqs();return;}
+  liveUnsubs.wh=liveRecent('tp_requests',['pending','approved'],null,docs=>{whDocs=docs;renderWhReqs();},()=>showMsg('❌ تعذر تحميل الطلبات'));
+}
+
+function loadCustReqs(){
+  if(!fbDb) return;
+  if(liveUnsubs.cust){renderCustReqs();return;}
+  liveUnsubs.cust=liveRecent('tp_cust_requests',['pending'],null,docs=>{
+    custDocs=docs; fsBadge('cust-in','🔑 طلبات العهدة',docs.filter(d=>d.data().status==='pending').length); renderCustReqs();
+  },()=>showMsg('❌ تعذر تحميل طلبات العهدة'));
+}
+function setCustF(f,btn){
+  custF=f;
+  document.querySelectorAll('#tab-cust-in .fbtn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active'); renderCustReqs();
+}
+function renderCustReqs(){
+  const wrap=document.getElementById('cust-reqs');
+  const list=fsSort(custDocs).filter(r=>custF==='all'||r.status===custF);
+  if(!list.length){wrap.innerHTML='<div class="empty"><div class="icon">🔑</div><p>لا توجد طلبات</p></div>';return;}
+  const inp='background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:7px 10px;color:var(--text);font-family:Cairo,sans-serif;font-size:12px;outline:none;';
+  wrap.innerHTML=list.map(r=>{
+    const c=RQ_C[r.status]||'var(--warn)',pend=r.status==='pending';
+    return `<div class="req-card" style="border-right:3px solid ${c}">
+      <div class="req-header"><div>
+        <div class="req-title">من: ${fsEsc(r.fromName)} ${r.fromDept?'('+fsEsc(r.fromDept)+')':''}</div>
+        <div class="req-meta">${fsTime(r.createdAt)} | ${r.items?.length||0} صنف</div>
+        ${r.note?`<div class="req-meta">📝 ${fsEsc(r.note)}</div>`:''}
+        ${r.custNote?`<div class="req-wh-note">🔑 ردك: ${fsEsc(r.custNote)}</div>`:''}
+      </div><span class="badge" style="background:color-mix(in srgb,${c} 12%,transparent);color:${c}">${RQ_L[r.status]||fsEsc(r.status)}</span></div>
+      ${(r.items||[]).map((it,i)=>`<div class="fs-prep"><div class="fs-prep-n"><b dir="auto">${fsEsc(it.drug)}</b> <span>الكمية: ${it.qty}</span></div>
+        ${pend?`<input type="number" min="0" value="${it.qty}" id="cq-${r.id}-${i}" aria-label="الكمية الموافق عليها" style="width:70px;${inp}">`:''}</div>`).join('')}
+      ${pend?`<input type="text" id="cn-${r.id}" placeholder="ملاحظة للصيدلية (مطلوبة عند الرفض)..." style="width:100%;margin:8px 0;${inp}">
+      <div class="req-actions"><button class="btn-success" onclick="custAct('${r.id}',true)">✅ موافقة</button><button class="btn-danger" onclick="custAct('${r.id}',false)">❌ رفض</button></div>`:''}
+    </div>`;
+  }).join('');
+}
+async function custAct(id,ok){
+  const d=custDocs.find(x=>x.id===id); if(!d) return;
+  const note=document.getElementById('cn-'+id).value.trim();
+  if(!ok&&!note){showMsg('⚠️ اكتب سبب الرفض');return;}
+  const data={status:ok?'approved':'rejected',custNote:note,updatedBy:CUD.name||'',updatedAt:fsNow()};
+  if(ok){
+    data.items=d.data().items.map((it,i)=>({...it,qty:+document.getElementById(`cq-${id}-${i}`).value}));
+    if(data.items.some(i=>!Number.isInteger(i.qty)||i.qty<0)||data.items.every(i=>i.qty===0)){showMsg('⚠️ راجع الكميات');return;}
+  }
+  try{
+    await fsMove(id,['pending'],data,'tp_cust_requests');
+    showMsg(ok?'✅ تمت الموافقة':'تم الرفض');
+    pushNotify('tp_cust_requests',id);
+    logActivity(ok?'✅ موافقة أمين العهدة':'❌ رفض أمين العهدة',d.data().fromName||'');
+  }catch(e){fsFail(e);}
+}
+
+// ═══ EDIT USER ═══
+async function openEditUser(docId){
+  const s=await fbDb.collection('tp_users').doc(docId).get(),u=s.data(); if(!u) return;
+  document.getElementById('eu-id').value=docId;
+  document.getElementById('eu-name').value=u.name||'';
+  document.getElementById('eu-dept').value=u.dept||'';
+  document.getElementById('eu-role').value=u.role;
+  document.getElementById('eu-err').style.display='none';
+  document.getElementById('edit-user-modal').classList.add('show');
+}
+async function saveEditUser(){
+  const v=i=>document.getElementById(i).value.trim(),err=document.getElementById('eu-err');
+  const name=v('eu-name'),dept=v('eu-dept'),role=v('eu-role');
+  const bad=!name?'اكتب الاسم':!role?'اختر الدور':role==='nurse'&&!dept?'اكتب اسم القسم لحساب التمريض':'';
+  if(bad){err.textContent=bad;err.style.display='block';return;}
+  try{
+    await fbDb.collection('tp_users').doc(v('eu-id')).update({name,dept,role});
+    closeModal('edit-user-modal'); showMsg('✅ تم التعديل'); loadUsers();
+  }catch(e){err.textContent='ما انحفظ، حاول مرة ثانية';err.style.display='block';}
+}
+
+// ═══ FULL BACKUP ═══
+async function fullBackup(btn){
+  btn.disabled=true;
+  try{
+    const out={version:2,exportedAt:new Date().toISOString(),exportedBy:CUD.name||''};
+    for(const c of ['tp_drugs','tp_users','tp_requests','tp_cust_requests','tp_floor_requests','tp_dispenses','tp_activity']){
+      const s=await fbDb.collection(c).get();
+      out[c]=s.docs.map(d=>({id:d.id,...d.data()}));
+    }
+    out.drugs=out.tp_drugs; // عشان زر الاستعادة يقرأ نفس الملف
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));
+    a.download='TecPharmacy-full-backup-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    try{localStorage.setItem('tp_backup',Date.now());}catch(e){}
+    fsBackupInfo(); showMsg('✅ تم حفظ النسخة الكاملة');
+  }catch(e){showMsg('❌ ما اكتملت النسخة، حاول مرة ثانية');}
+  btn.disabled=false;
+}
+function fsBackupInfo(){
+  let t=0; try{t=+localStorage.getItem('tp_backup')||0;}catch(e){}
+  const days=t?Math.floor((Date.now()-t)/864e5):null,el=document.getElementById('backup-info');
+  el.textContent=days===null?'ما أخذت نسخة كاملة من هذا الجهاز بعد':days?`آخر نسخة من هذا الجهاز قبل ${days} يوم`:'آخر نسخة من هذا الجهاز اليوم';
+  el.style.color=days===null||days>30?'var(--warn)':'var(--text-muted)';
+}
+
+// ═══ PUSH (والموقع مقفل) ═══
+const PUSH={vapid:'BFXDSCzHRczURjh6KkZZ3dmdZj4HKPpWZzl40RctoHqh2M9MvEwXSye5AOVNOI4TJ692BfH_Fn0OsSWqmMDWUn4',url:'https://script.google.com/macros/s/AKfycbw2SJ4PSfq9t6opeOgZ2zQSubB4HPHhYnHHncHNwo_Fexockq5Nx1WTNK7LbkLIA61t/exec'};
+function pushOn(){return PUSH.vapid&&PUSH.url;}
+function pushSaved(){try{return localStorage.getItem('tp_push')||'';}catch(e){return '';}}
+async function pushRegister(){
+  const reg=await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  const token=await firebase.messaging().getToken({vapidKey:PUSH.vapid,serviceWorkerRegistration:reg});
+  if(!token) throw new Error('no token');
+  const old=pushSaved();
+  if(old&&old!==token) fbDb.collection('tp_tokens').doc(old).delete().catch(()=>{});
+  await fbDb.collection('tp_tokens').doc(token).set({uid:CU.uid,updatedAt:fsNow()});
+  try{localStorage.setItem('tp_push',token);}catch(e){}
+}
+async function pushSetup(){
+  const bar=document.getElementById('push-bar'),btn=document.getElementById('push-btn'),msg=document.getElementById('push-msg');
+  bar.style.display='none';
+  if(!pushOn()||!CU) return;
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const app=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  if(ios&&!app){
+    msg.textContent='عشان توصلك الإشعارات والموقع مقفل: اضغط زر المشاركة، ثم "إضافة إلى الشاشة الرئيسية"، وافتحه من الأيقونة.';
+    btn.style.display='none'; bar.style.display='flex'; return;
+  }
+  if(!('Notification' in window)||!('serviceWorker' in navigator)||!firebase.messaging) return;
+  if(Notification.permission==='granted'){ pushRegister().catch(()=>{}); return; }
+  if(Notification.permission==='denied'){
+    msg.textContent='الإشعارات مقفلة لهذا الموقع. فعّلها من إعدادات الجوال أو المتصفح.'; btn.style.display='none';
+  }else{ msg.textContent='فعّل الإشعارات عشان توصلك الطلبات حتى والموقع مقفل.'; btn.style.display=''; }
+  bar.style.display='flex';
+}
+async function pushEnable(){
+  const btn=document.getElementById('push-btn'); btn.disabled=true;
+  try{
+    if(await Notification.requestPermission()==='granted'){
+      await pushRegister();
+      document.getElementById('push-bar').style.display='none';
+      showMsg('✅ تم التفعيل، بيوصلك إشعار تجربة');
+      pushSend({test:true});
+    }else pushSetup();
+  }catch(e){showMsg('❌ ما تفعّلت الإشعارات، حاول مرة ثانية');}
+  btn.disabled=false;
+}
+async function pushSend(body){
+  if(!pushOn()||!CU) return;
+  try{
+    const idToken=await CU.getIdToken();
+    await fetch(PUSH.url,{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({...body,idToken})});
+  }catch(e){}
+}
+function pushNotify(col,id){pushSend({col,id});}
+async function pushForget(){
+  const t=pushSaved(); if(!t) return;
+  try{localStorage.removeItem('tp_push');}catch(e){}
+  await Promise.race([fbDb.collection('tp_tokens').doc(t).delete().catch(()=>{}),new Promise(r=>setTimeout(r,2500))]);
 }
 
 </script>
